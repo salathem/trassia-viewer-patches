@@ -1,0 +1,17 @@
+diff --git a/apps/viewer/vite.config.ts b/apps/viewer/vite.config.ts
+index 09cec1c64b8cead489a0668d07ee57d454b70124..a5fc20dcb86c659c6daf4c17e5f48e48c26582d2 100644
+--- a/apps/viewer/vite.config.ts
++++ b/apps/viewer/vite.config.ts
+@@ -344,6 +344,12 @@ export default defineConfig(({ mode }) => {
+         // Zeichnung auf einem Kanevas. Der eigene Eingang buendelt nur, was
+         // diese Seite wirklich braucht.
+         popout: path.resolve(__dirname, 'popout.html'),
++        // Trassia (Paket CDE Stufe 1) — die 2D-Kartenseite in LV95
++        // (`overlay/apps/viewer/karte.html` + `src/ch-karte.ts`). Gleiches
++        // Muster wie `popout`: eigener Eingang, kein WebGPU, kein Cesium, kein
++        // IFC-WASM. OpenLayers kommt nicht ueber das Buendel, sondern als
++        // feste Datei unter `/vendor/ol/` (Dockerfile-Schritt mit sha512).
++        karte: path.resolve(__dirname, 'karte.html'),
+       },
+       output: {
+         // Rolldown's legacy `manualChunks` pulls every dependency of a chunk's

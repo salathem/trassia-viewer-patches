@@ -344,6 +344,12 @@ export default defineConfig(({ mode }) => {
         // Zeichnung auf einem Kanevas. Der eigene Eingang buendelt nur, was
         // diese Seite wirklich braucht.
         popout: path.resolve(__dirname, 'popout.html'),
+        // Trassia (Paket CDE Stufe 1) — die 2D-Kartenseite in LV95
+        // (`overlay/apps/viewer/karte.html` + `src/ch-karte.ts`). Gleiches
+        // Muster wie `popout`: eigener Eingang, kein WebGPU, kein Cesium, kein
+        // IFC-WASM. OpenLayers kommt nicht ueber das Buendel, sondern als
+        // feste Datei unter `/vendor/ol/` (Dockerfile-Schritt mit sha512).
+        karte: path.resolve(__dirname, 'karte.html'),
       },
       output: {
         // Rolldown's legacy `manualChunks` pulls every dependency of a chunk's
