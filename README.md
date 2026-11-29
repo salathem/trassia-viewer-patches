@@ -9,9 +9,11 @@ executable form served at https://viewer.trassia.com.
 
 ## Current source offer — IFC-Lite 13.1.0
 
-The 90 numbered patches in `patches/` apply in order to IFC-Lite upstream commit
+The 91 numbered patches in `patches/` apply in order to IFC-Lite upstream commit
 `1d53ce243af25c7144c1fdb9bac45eea31c434ed` (tag `@ifc-lite/wasm@13.1.0`).
-The resulting tree is `1c346f15f11a20a10ad48578c23c93164b7c0585`. The 144 files in
+The resulting tree of patches up to `0106` is `1c346f15f11a20a10ad48578c23c93164b7c0585`;
+`0107` (2026-11-29, map page `karte.html`) adds one Vite entry to
+`apps/viewer/vite.config.ts`, whose full text is updated below. The 144 files in
 `modified-files/` contain the full resulting text of every patch target.
 `LICENSE` contains the unchanged Mozilla Public License 2.0.
 
