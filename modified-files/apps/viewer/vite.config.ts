@@ -31,6 +31,9 @@ import { deploymentAssetsDir } from '../../scripts/lib/deployment-assets-dir.mjs
 // Trassia: Knockout (in CesiumJS) greift per eval nach dem globalen Objekt —
 // unter unserer CSP ein EvalError, der das ganze Cesium-Modul mitnimmt.
 import { chKnockoutCsp, chZodCsp } from './vite-plugins/ch-knockout-csp';
+// Trassia (Paket V1 Drittlizenzen): haelt fest, welche Module und Dateien in jedem Bau (Haupt- und
+// Worker-Bau) ausgeliefert werden; daraus entsteht /drittlizenzen.txt. Aendert keine Ausgabedatei.
+import { chDrittlizenzen } from './vite-plugins/ch-drittlizenzen';
 
 // --- Build-time changelog parser ---
 interface ReleaseHighlight {
@@ -263,6 +266,7 @@ export default defineConfig(({ mode }) => {
     // (script-src ohne 'unsafe-eval') einen EvalError bei der Modulauswertung —
     // der Weltmodus war in der Produktion tot. Begruendung und Tore im Plugin.
     chKnockoutCsp(), chZodCsp(),
+    chDrittlizenzen('haupt'),
   ],
   define: {
     ...(env.VITE_REGISTRY_ENABLED === 'true' ? {
@@ -419,7 +423,7 @@ export default defineConfig(({ mode }) => {
   },
   worker: {
     format: 'es',
-    plugins: () => [retainedEngine(retained), wasm(), topLevelAwait()],
+    plugins: () => [retainedEngine(retained), wasm(), topLevelAwait(), chDrittlizenzen('worker')],
   },
   };
 });
