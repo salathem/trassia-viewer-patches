@@ -1,0 +1,51 @@
+diff --git a/apps/viewer/src/components/viewer/KeyboardShortcutsDialogTabs.tsx b/apps/viewer/src/components/viewer/KeyboardShortcutsDialogTabs.tsx
+index 1561727e8bed5a0d50877eac7bcf9e8235f6cc33..7b0c6023f5c0af6bf54611454a9eb54e4f66ac03 100644
+--- a/apps/viewer/src/components/viewer/KeyboardShortcutsDialogTabs.tsx
++++ b/apps/viewer/src/components/viewer/KeyboardShortcutsDialogTabs.tsx
+@@ -138,6 +138,15 @@ export function AboutTab() {
+           </a>
+         </>}
+         <span className="text-muted-foreground">{t('keyboardShortcuts.about.license')}</span>
++        {/* Trassia (Paket V1): Lizenzen der ausgelieferten Bibliotheken, im Bau erzeugt. */}
++        <a
++          href="/drittlizenzen.txt"
++          target="_blank"
++          rel="noopener"
++          className="text-muted-foreground hover:text-foreground transition-colors"
++        >
++          Drittlizenzen
++        </a>
+       </div>
+ 
+       {/* Feature chips */}
+diff --git a/apps/viewer/vite.config.ts b/apps/viewer/vite.config.ts
+index a5fc20dcb86c659c6daf4c17e5f48e48c26582d2..f83c5173dbecf78083f33d16447c5cd276579695 100644
+--- a/apps/viewer/vite.config.ts
++++ b/apps/viewer/vite.config.ts
+@@ -31,6 +31,9 @@ import { deploymentAssetsDir } from '../../scripts/lib/deployment-assets-dir.mjs
+ // Trassia: Knockout (in CesiumJS) greift per eval nach dem globalen Objekt —
+ // unter unserer CSP ein EvalError, der das ganze Cesium-Modul mitnimmt.
+ import { chKnockoutCsp, chZodCsp } from './vite-plugins/ch-knockout-csp';
++// Trassia (Paket V1 Drittlizenzen): haelt fest, welche Module und Dateien in jedem Bau (Haupt- und
++// Worker-Bau) ausgeliefert werden; daraus entsteht /drittlizenzen.txt. Aendert keine Ausgabedatei.
++import { chDrittlizenzen } from './vite-plugins/ch-drittlizenzen';
+ 
+ // --- Build-time changelog parser ---
+ interface ReleaseHighlight {
+@@ -263,6 +266,7 @@ export default defineConfig(({ mode }) => {
+     // (script-src ohne 'unsafe-eval') einen EvalError bei der Modulauswertung —
+     // der Weltmodus war in der Produktion tot. Begruendung und Tore im Plugin.
+     chKnockoutCsp(), chZodCsp(),
++    chDrittlizenzen('haupt'),
+   ],
+   define: {
+     ...(env.VITE_REGISTRY_ENABLED === 'true' ? {
+@@ -419,7 +423,7 @@ export default defineConfig(({ mode }) => {
+   },
+   worker: {
+     format: 'es',
+-    plugins: () => [retainedEngine(retained), wasm(), topLevelAwait()],
++    plugins: () => [retainedEngine(retained), wasm(), topLevelAwait(), chDrittlizenzen('worker')],
+   },
+   };
+ });

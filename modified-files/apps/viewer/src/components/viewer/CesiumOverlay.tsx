@@ -50,6 +50,7 @@ import { useChDxfWorldScene } from './cesium/useChDxfWorld';
 // Trassia (V-WELT-FIX): warum die vier Basiskarten dieses Panels stillgelegt
 // sind und was an ihre Stelle getreten ist.
 import { CH_BASISKARTEN_VERFUEGBAR } from '@/lib/ch/kontext/basiskarten';
+import { chCesiumQuellenangabe } from '@/lib/ch/kontext/cesium-quellenangabe';
 
 export interface CesiumOverlayProps {
   mapConversion?: MapConversion;
@@ -153,6 +154,9 @@ export function CesiumOverlay({
 
         // Configure Cesium ion token if provided
         if (ionToken) Cesium.Ion.defaultAccessToken = ionToken;
+        // Trassia (Paket V1): ohne ion-Token Textverweis «CesiumJS» statt des ion-Zeichens in der
+        // Quellenangabe. Vor new Cesium.Viewer, weil CreditDisplay den Wert beim Bau klont.
+        chCesiumQuellenangabe(Cesium, ionToken);
 
         const viewer = new Cesium.Viewer(containerRef.current, {
           animation: false,

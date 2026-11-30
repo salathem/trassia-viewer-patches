@@ -9,11 +9,15 @@ executable form served at https://viewer.trassia.com.
 
 ## Current source offer — IFC-Lite 13.1.0
 
-The 91 numbered patches in `patches/` apply in order to IFC-Lite upstream commit
+The 93 numbered patches in `patches/` apply in order to IFC-Lite upstream commit
 `1d53ce243af25c7144c1fdb9bac45eea31c434ed` (tag `@ifc-lite/wasm@13.1.0`).
 The resulting tree of patches up to `0106` is `1c346f15f11a20a10ad48578c23c93164b7c0585`;
 `0107` (2026-11-29, map page `karte.html`) adds one Vite entry to
-`apps/viewer/vite.config.ts`, whose full text is updated below. The 144 files in
+`apps/viewer/vite.config.ts`, whose full text is updated below. `0108` (2026-11-30,
+third-party licences) records the bundle origin for `/drittlizenzen.txt` in
+`apps/viewer/vite.config.ts` and links it from the About tab
+(`KeyboardShortcutsDialogTabs.tsx`); `0109` shows a "CesiumJS" text credit instead of
+the Cesium ion logo when no ion token is set (`CesiumOverlay.tsx`). The 145 files in
 `modified-files/` contain the full resulting text of every patch target.
 `LICENSE` contains the unchanged Mozilla Public License 2.0.
 
