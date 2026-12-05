@@ -1,0 +1,22 @@
+diff --git a/apps/viewer/src/components/viewer/properties/LocationMap.tsx b/apps/viewer/src/components/viewer/properties/LocationMap.tsx
+index d901ff51c173b83ac6d7bd501edf854b2f04ecb7..b1db9d3dd7c554d5bc30d2e4f0b06465c2371bab 100644
+--- a/apps/viewer/src/components/viewer/properties/LocationMap.tsx
++++ b/apps/viewer/src/components/viewer/properties/LocationMap.tsx
+@@ -105,10 +105,13 @@ export interface LocationMapProps {
+  */
+ type MapUnavailableReason = MapWebglFailureReason | 'map_load_failed';
+ 
+-function basemapStyleUrl(dark: boolean): string {
+-  return dark
+-    ? 'https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json'
+-    : 'https://basemaps.cartocdn.com/gl/positron-gl-style/style.json';
++// Trassia (Patch 0111, Marco E218): swisstopo-Vektorkarte statt CARTO, in hell UND dunkel (im Dunkelmodus hell,
++// von Marco angenommen). Stil, Kacheln, Schriften und Symbole liegen auf vectortiles.geo.admin.ch (CSP
++// *.geo.admin.ch); kein Abruf bei *.basemaps.cartocdn.com mehr.
++const CH_BASEMAP_STYLE = 'https://vectortiles.geo.admin.ch/styles/ch.swisstopo.lightbasemap.vt/style.json';
++
++function basemapStyleUrl(_dark: boolean): string {
++  return CH_BASEMAP_STYLE;
+ }
+ 
+ export function LocationMap({

@@ -1,0 +1,50 @@
+diff --git a/apps/viewer/src/lib/features/gates.test.tsx b/apps/viewer/src/lib/features/gates.test.tsx
+index 18aae297d1faee92f12bbbeda6b2240e585d7381..cdeb8872228dcd3fca110971985c5742313dd836 100644
+--- a/apps/viewer/src/lib/features/gates.test.tsx
++++ b/apps/viewer/src/lib/features/gates.test.tsx
+@@ -443,12 +443,12 @@ describe('files, editing, AI, collaboration, export and help switched off', () =
+     const page = document.implementation.createHTMLDocument('font');
+     resetFeaturesForTest({ default: 'all', disable: ['privacy.third-party'] });
+     linkIconFont(page);
+-    assert.equal(page.head.querySelector('link[href*="fonts.googleapis"]'), null);
++    assert.equal(page.head.querySelector('link[href^="/schriften/"]'), null);
+     useViewerStore.getState().setCesiumAvailable(true);
+     assert.equal(useViewerStore.getState().cesiumAvailable, false);
+     resetFeaturesForTest();
+     linkIconFont(page);
+-    assert.ok(page.head.querySelector('link[href*="fonts.googleapis"]'), 'linked when the host allows it');
++    assert.ok(page.head.querySelector('link[href^="/schriften/"]'), 'linked when the host allows it');
+     useViewerStore.getState().setCesiumAvailable(false);
+   });
+ });
+diff --git a/apps/viewer/src/lib/features/icon-font.ts b/apps/viewer/src/lib/features/icon-font.ts
+index c5621b27a52a74e07fac215bfd47c2df526557bb..33948a07dbaa35c6d4a2e57b0996a40ffee05d10 100644
+--- a/apps/viewer/src/lib/features/icon-font.ts
++++ b/apps/viewer/src/lib/features/icon-font.ts
+@@ -12,7 +12,11 @@
+ 
+ import { isFeatureEnabled } from './index';
+ 
+-const FONT_CSS = 'https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200&display=swap';
++// Trassia (Patch 0110, Marco E217): die Schrift kommt vom eigenen Ursprung (/schriften/, Material Symbols
++// Outlined aus dem npm-Paket material-symbols, Apache-2.0, im Bau auf die Codepunkte aus ifc-icons.ts
++// zugeschnitten). Das CSS bildet die fruehere Google-URL nach (opsz 20..48, wght 100..700, FILL 0..1,
++// GRAD -50..200, display=swap). Kein Abruf bei fonts.googleapis.com/fonts.gstatic.com, kein preconnect.
++const FONT_CSS = '/schriften/material-symbols-outlined.css';
+ 
+ /** Whether this page links the font; without it the IFC class glyphs cannot render. */
+ export function isIconFontOffered(): boolean {
+@@ -22,12 +26,8 @@ export function isIconFontOffered(): boolean {
+ export function linkIconFont(doc: Document = document): void {
+   if (!isIconFontOffered()) return;
+   if (doc.head.querySelector(`link[href="${FONT_CSS}"]`)) return;
+-  const preconnect = doc.createElement('link');
+-  preconnect.rel = 'preconnect';
+-  preconnect.href = 'https://fonts.gstatic.com';
+-  preconnect.crossOrigin = '';
+   const stylesheet = doc.createElement('link');
+   stylesheet.rel = 'stylesheet';
+   stylesheet.href = FONT_CSS;
+-  doc.head.append(preconnect, stylesheet);
++  doc.head.append(stylesheet);
+ }
