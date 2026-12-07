@@ -109,6 +109,9 @@ type MapUnavailableReason = MapWebglFailureReason | 'map_load_failed';
 // von Marco angenommen). Stil, Kacheln, Schriften und Symbole liegen auf vectortiles.geo.admin.ch (CSP
 // *.geo.admin.ch); kein Abruf bei *.basemaps.cartocdn.com mehr.
 const CH_BASEMAP_STYLE = 'https://vectortiles.geo.admin.ch/styles/ch.swisstopo.lightbasemap.vt/style.json';
+// Weil die Karte in beiden Designs hell ist, ist auch ihr Quellenkasten in beiden Designs hell (Klassen am
+// Kartencontainer unten: bg-white/80, Text zinc-700 statt bg-popover/40 und zinc-400/70; Tester-Befund M1),
+// und Marker und Grundriss nehmen immer die Tinte fuer helle Karten (`darkBasemap` fest false, siehe unten).
 
 function basemapStyleUrl(_dark: boolean): string {
   return CH_BASEMAP_STYLE;
@@ -212,8 +215,10 @@ export function LocationMap({
   // Tiles follow the app theme (#8802 R4); "Toggle style" flips them. The ref feeds the async map
   // construction and is synced in an effect (not during render) that runs before the construction and style effects.
   const theme = useViewerStore((s) => s.theme);
-  const [styleFlipped, setStyleFlipped] = useState(false);
-  const darkBasemap = (theme === 'dark') !== styleFlipped;
+  // Trassia (Patch 0111, N3b): die gezeigte Karte (CH_BASEMAP_STYLE) ist in beiden Designs hell. Die Tinte von
+  // Marker und Grundriss richtet sich nach ihr, nicht nach dem App-Design; im Dunkelmodus war der Marker sonst
+  // weiss auf heller Karte. Den Knopf «Stil wechseln» gibt es darum nicht mehr (er drehte nur die Tinte um).
+  const darkBasemap = false;
   const darkBasemapRef = useRef(darkBasemap);
   useEffect(() => { darkBasemapRef.current = darkBasemap; }, [darkBasemap]);
   /** The tile style the live map was last given; null before it exists. */
@@ -591,7 +596,6 @@ export function LocationMap({
       toast.error(t('properties.locationMap.kmzExportFailedUnknown', { message: err instanceof Error ? err.message : t('properties.locationMap.unknownError') }));
     }
   }, [latLon, geometryResult, mapConversion, projectedCRS, coordinateInfo, lengthUnitScale, createKmzProcessor, instancedModelRange, modelName, t]);
-  const handleStyleToggle = useCallback(() => setStyleFlipped(f => !f), []);
   useEffect(() => {
     const map = mapRef.current;
     if (!map || appliedDarkRef.current === darkBasemap) return;
@@ -687,7 +691,7 @@ export function LocationMap({
               <div
                 ref={containerRef}
                 hidden={!mapReady}
-                className={`h-[180px] w-full ${mapInkClass(darkBasemap)} [&_.maplibregl-ctrl-attrib]:!text-2xs [&_.maplibregl-ctrl-attrib]:!bg-popover/40 [&_.maplibregl-ctrl-attrib]:!py-0 [&_.maplibregl-ctrl-attrib]:!px-1 [&_.maplibregl-ctrl-attrib]:!shadow-none [&_.maplibregl-ctrl-attrib]:!text-zinc-400/70 [&_.maplibregl-ctrl-attrib_a]:!text-zinc-400/70 [&_.maplibregl-ctrl-attrib]:!leading-normal`}
+                className={`h-[180px] w-full ${mapInkClass(darkBasemap)} [&_.maplibregl-ctrl-attrib]:!text-2xs [&_.maplibregl-ctrl-attrib]:!bg-white/80 [&_.maplibregl-ctrl-attrib]:!py-0 [&_.maplibregl-ctrl-attrib]:!px-1 [&_.maplibregl-ctrl-attrib]:!shadow-none [&_.maplibregl-ctrl-attrib]:!text-zinc-700 [&_.maplibregl-ctrl-attrib_a]:!text-zinc-700 [&_.maplibregl-ctrl-attrib]:!leading-normal`}
                 style={{ minHeight: 180, ...mapInkStyle(darkBasemap) }}
               />
               {/* Edit mode hint overlay */}
@@ -771,7 +775,6 @@ export function LocationMap({
             openStreetMapUrl={openStreetMapUrl}
             geometryLocation={locationKind === 'geometry'}
             onExportKmz={geometryResult ? handleExportKmz : undefined}
-            onToggleStyle={mapUnavailable ? undefined : handleStyleToggle}
           />
         </>
       )}

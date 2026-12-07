@@ -21,7 +21,9 @@ the Cesium ion logo when no ion token is set (`CesiumOverlay.tsx`). `0110` (2026
 no third-party requests) links the icon font of the model tree from the viewer's own
 origin (`/schriften/`) instead of Google Fonts, without a preconnect (`icon-font.ts`,
 test selectors in `gates.test.tsx`); `0111` points the location minimap at the swisstopo
-vector basemap instead of CARTO (`LocationMap.tsx`). The 148 files in
+vector basemap instead of CARTO; since the map is light in both themes, its attribution
+box stays light and readable, the pins and footprint use the ink for light tiles, and
+the "toggle style" button is gone (`LocationMap.tsx`). The 148 files in
 `modified-files/` contain the full resulting text of every patch target.
 `LICENSE` contains the unchanged Mozilla Public License 2.0.
 
