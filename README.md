@@ -9,7 +9,7 @@ executable form served at https://viewer.trassia.com.
 
 ## Current source offer — IFC-Lite 19.0.0
 
-The 92 numbered patches in `patches/` apply in order to IFC-Lite upstream commit
+The 93 numbered patches in `patches/` apply in order to IFC-Lite upstream commit
 `e1675148569ae8d6ceb536ccae5193215bf92b73` (tag `@ifc-lite/wasm@19.0.0`, viewer 7.9.0).
 The files in `modified-files/` contain the full resulting text of every patch target.
 `LICENSE` contains the unchanged Mozilla Public License 2.0.
@@ -25,6 +25,8 @@ placement globe and the Cesium ion terrain, both of which need third-party servi
 deployment's own pages `popout.html` and `karte.html` out of the viewer's single startup file.
 `0114` is new: in the default mode it hides the upstream brand mark and the controls for
 third-party services this deployment does not contact (Gemini images, solar analysis, OSM buildings).
+`0115` is new: the place search of the location map can be replaced by the host (this deployment
+asks the Swiss federal geoportal instead of Nominatim), and figures in the inspector wrap instead of being cut off.
 The other patches keep their described purpose; many moved to the files into which
 upstream split the originals (loading in `hooks/ingest/`, panels in `lib/panels/`,
 drawing export in `hooks/drawingExport*.ts`).

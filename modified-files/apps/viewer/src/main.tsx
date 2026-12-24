@@ -28,5 +28,10 @@ import './ch-dichte.css';
 import './lib/ch/favicon';
 // Trassia (Pin-Bump 19.0.0): schaltet ab, was seinen Dienst unter unserer CSP nicht erreicht.
 import { chBetriebsvorgabe } from './lib/ch/betriebsvorgabe';
+// Trassia (Patch 0115): die Standortkarte sucht Orte bei swisstopo statt beim gesperrten Nominatim.
+import { setPlaceSearch } from './components/viewer/properties/location-map-geocode';
+import { chOrtssuche } from './lib/ch/kontext/ortssuche';
+import { chTrassiaModus } from './lib/ch/modus';
 
+if (chTrassiaModus()) setPlaceSearch(chOrtssuche);
 mountViewer(document.getElementById('root')!, { config: chBetriebsvorgabe() });
