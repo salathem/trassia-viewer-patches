@@ -30,6 +30,8 @@ export function WorldContextToggle({ forBaseMap = false }: { forBaseMap?: boolea
   const setEnvSkyEnabled = useViewerStore((s) => s.setEnvSkyEnabled);
 
   if (!isFeatureEnabled('privacy.third-party') || !cesiumAvailable) return null;
+  // Trassia: der Knopf verspricht «Fotorealistisch / OSM», beides gibt es hier nicht. «Welt» im Menueband bleibt.
+  if (!CH_BASISKARTEN_VERFUEGBAR && !forBaseMap) return null;
 
   const toggle = () => {
     const next = !cesiumEnabled;

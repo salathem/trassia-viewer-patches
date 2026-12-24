@@ -9,7 +9,7 @@ executable form served at https://viewer.trassia.com.
 
 ## Current source offer — IFC-Lite 19.0.0
 
-The 91 numbered patches in `patches/` apply in order to IFC-Lite upstream commit
+The 92 numbered patches in `patches/` apply in order to IFC-Lite upstream commit
 `e1675148569ae8d6ceb536ccae5193215bf92b73` (tag `@ifc-lite/wasm@19.0.0`, viewer 7.9.0).
 The files in `modified-files/` contain the full resulting text of every patch target.
 `LICENSE` contains the unchanged Mozilla Public License 2.0.
@@ -21,7 +21,10 @@ surface under the pointer. `0085` keeps the abort signal and restores the previo
 after the user cancels a replacement; upstream itself restores it only after a failed load. `0041` additionally hides the new
 placement globe and the Cesium ion terrain, both of which need third-party services.
 `0112` is new: the upstream offline service worker is only registered with `?sw=1`.
-`0113` is new: it keeps the DXF code of `drawing-2d` out of the startup bundle.
+`0113` is new: it keeps the DXF code of `drawing-2d` out of the startup bundle, and keeps this
+deployment's own pages `popout.html` and `karte.html` out of the viewer's single startup file.
+`0114` is new: in the default mode it hides the upstream brand mark and the controls for
+third-party services this deployment does not contact (Gemini images, solar analysis, OSM buildings).
 The other patches keep their described purpose; many moved to the files into which
 upstream split the originals (loading in `hooks/ingest/`, panels in `lib/panels/`,
 drawing export in `hooks/drawingExport*.ts`).

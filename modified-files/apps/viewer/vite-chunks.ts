@@ -297,8 +297,8 @@ type ModuleGraph = {
 
 type BundleChunk = { name?: string; isEntry?: boolean; moduleIds?: string[]; imports?: string[]; dynamicImports?: string[] };
 
-/** `roots` and every module their static imports reach, barrels' unused re-exports included. */
-function staticClosure(graph: ModuleGraph, roots: readonly string[]): Set<string> {
+/** `roots` and every module their static imports reach, barrels' unused re-exports included. Trassia: `lazy` adds what they load on demand. */
+function staticClosure(graph: ModuleGraph, roots: readonly string[], lazy = false): Set<string> {
   const seen = new Set<string>();
   const stack = [...roots];
   while (stack.length) {
@@ -306,6 +306,7 @@ function staticClosure(graph: ModuleGraph, roots: readonly string[]): Set<string
     if (seen.has(id)) continue;
     seen.add(id);
     stack.push(...(graph.getModuleInfo(id)?.importedIds ?? []));
+    if (lazy) stack.push(...(graph.getModuleInfo(id)?.dynamicallyImportedIds ?? []));
   }
   return seen;
 }
@@ -314,6 +315,8 @@ function staticClosure(graph: ModuleGraph, roots: readonly string[]): Set<string
 export const HOSTED_VIEWER_INPUT = 'src/bootstrap.tsx';
 export const HOSTED_VIEWER_NAME = 'viewer';
 const HOSTED_ENTRY = '/apps/viewer/src/main-hosted.tsx';
+/** Trassia: Einstiege der eigenen Seiten popout.html und karte.html. Sie laden den Viewer nicht. */
+const CH_SEITEN = /\/apps\/viewer\/src\/ch-(?:popout|karte)\.ts$/;
 
 /**
  * The viewer's `codeSplitting.groups`, led by a boot group that puts every
@@ -334,10 +337,16 @@ const HOSTED_ENTRY = '/apps/viewer/src/main-hosted.tsx';
 export function viewerCodeSplitting() {
   let hostedEntry = new Set<string>();
   let hostedLoads = new Set<string>();
+  // Trassia: `$initial` zaehlt auch, was popout.html und karte.html beim Start laden. In der Startdatei fuehrte der Viewer deren
+  // Einstiege aus («popout root missing»), und beide Seiten luden den ganzen Viewer. Alles, was sie erreichen, bleibt draussen.
+  let chSeiten = new Set<string>();
+  let chHauptstart = new Set<string>();
   const plugin = {
     name: 'ifc-lite-boot-chunk',
     apply: 'build' as const,
     buildEnd(this: ModuleGraph) {
+      chSeiten = staticClosure(this, [...this.getModuleIds()].filter((id) => CH_SEITEN.test(id)), true);
+      chHauptstart = staticClosure(this, [...this.getModuleIds()].filter((id) => id.endsWith(`/apps/viewer/${HOSTED_VIEWER_INPUT}`)));
       const entry = [...this.getModuleIds()].filter((id) => id.endsWith(HOSTED_ENTRY));
       hostedEntry = staticClosure(this, entry);
       // The error screen's translator, which the entry imports on demand next to the viewer.
@@ -349,6 +358,16 @@ export function viewerCodeSplitting() {
     // chunk, or the configuration request waits for it or a failed one loads all startup code.
     // Strict on purpose: any lazy load outside the viewer counts, even one the error screen never makes.
     generateBundle(_options: unknown, bundle: Record<string, BundleChunk>) {
+      // Trassia: der Bau bricht ab, wenn eine eigene Seite die Startdatei des Viewers erreicht.
+      const chOffen = Object.keys(bundle).filter((file) => bundle[file].moduleIds?.some((id) => CH_SEITEN.test(id)));
+      const chGesehen = new Set<string>();
+      while (chOffen.length) {
+        const file = chOffen.pop()!;
+        if (chGesehen.has(file)) continue;
+        chGesehen.add(file);
+        if (bundle[file]?.name === boot.name) throw new Error(`popout.html oder karte.html erreicht die Startdatei des Viewers (${file}).`);
+        chOffen.push(...(bundle[file]?.imports ?? []), ...(bundle[file]?.dynamicImports ?? []));
+      }
       const viewer = Object.keys(bundle).find((file) => bundle[file].isEntry && bundle[file].name === HOSTED_VIEWER_NAME);
       if (!viewer) return;
       // index.html is the entry chunk's facade, so look for the module inside it.
@@ -377,7 +396,7 @@ export function viewerCodeSplitting() {
     priority: 1000,
     includeDependenciesRecursively: false,
     tags: ['$initial' as const],
-    test: (id: string) => !hostedEntry.has(id) && !hostedLoads.has(id) && !leftOutOfStartup(id),
+    test: (id: string) => !hostedEntry.has(id) && !hostedLoads.has(id) && !chSeiten.has(id) && !leftOutOfStartup(id),
   };
   /**
    * Hosted build: the startup modules the error screen's translator also needs,
@@ -392,6 +411,13 @@ export function viewerCodeSplitting() {
     tags: ['$initial' as const],
     test: (id: string) => hostedLoads.has(id) && !leftOutOfStartup(id),
   };
+  /** Trassia: Startmodule, die auch eine eigene Seite braucht, in EINER Datei. Sie importiert die Startdatei nie. */
+  const chGemeinsam = {
+    name: 'eigene-seiten',
+    priority: 998,
+    includeDependenciesRecursively: false,
+    test: (id: string) => chSeiten.has(id) && chHauptstart.has(id) && !hostedEntry.has(id) && !hostedLoads.has(id) && !leftOutOfStartup(id),
+  };
   const vendor = { name: vendorChunk, priority: 0, includeDependenciesRecursively: false };
-  return { plugin, boot, hostedTranslator, groups: [boot, hostedTranslator, ...chunkGroups, vendor] };
+  return { plugin, boot, hostedTranslator, groups: [boot, hostedTranslator, chGemeinsam, ...chunkGroups, vendor] };
 }

@@ -97,7 +97,8 @@ export function RibbonToolbar({ onShowShortcuts }: RibbonToolbarProps = {} as Ri
 
       {/* ── Tab strip ── */}
       <div className="shell-ribbon-strip flex h-8 items-center gap-0.5 px-2">
-        <BrandWordmark className="mr-2 shrink-0 border-r border-divider pr-3" />
+        {/* Trassia: die Marke des Upstreams nur im Vollmodus. */}
+        {chVollmodus() && <BrandWordmark className="mr-2 shrink-0 border-r border-divider pr-3" />}
         <TabsList
           aria-label={t('ribbon.tabsAriaLabel')}
           className="flex h-full items-end justify-start gap-0.5 rounded-none bg-transparent p-0"

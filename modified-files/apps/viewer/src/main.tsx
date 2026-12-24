@@ -26,5 +26,7 @@ import './ch-dichte.css';
 // Nebeneffekt-Import, tauscht die Icon-Links von index.html einmal beim Start
 // (Begruendung in overlay/apps/viewer/src/lib/ch/favicon.ts).
 import './lib/ch/favicon';
+// Trassia (Pin-Bump 19.0.0): schaltet ab, was seinen Dienst unter unserer CSP nicht erreicht.
+import { chBetriebsvorgabe } from './lib/ch/betriebsvorgabe';
 
-mountViewer(document.getElementById('root')!);
+mountViewer(document.getElementById('root')!, { config: chBetriebsvorgabe() });
