@@ -1,5 +1,5 @@
 diff --git a/apps/viewer/src/components/viewer/cesium/useCesiumCameraSync.ts b/apps/viewer/src/components/viewer/cesium/useCesiumCameraSync.ts
-index 5de56f9581a3c2df0d3532d251846bb372a464a6..f6e1aa30eba88bee81785c184be814a98fe26eda 100644
+index 9f793d61808945fab6772d0e0168131576ac523e..e2f6cb428bf54160ad94a19842f02cf735362168 100644
 --- a/apps/viewer/src/components/viewer/cesium/useCesiumCameraSync.ts
 +++ b/apps/viewer/src/components/viewer/cesium/useCesiumCameraSync.ts
 @@ -15,6 +15,8 @@ import { useEffect, type RefObject } from 'react';

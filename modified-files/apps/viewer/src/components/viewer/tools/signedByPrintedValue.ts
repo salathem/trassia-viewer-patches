@@ -10,7 +10,8 @@
  */
 export function signedByPrintedValue(value: number, format: (magnitude: number) => string, plus: boolean): string {
   const magnitude = format(Math.abs(value));
-  if (Number.isNaN(value) || magnitude === format(0)) return magnitude;
+  // Trassia: formatDistance schreibt genau null als «0.000 m», eine gerundete Null aber als «0.0 mm». Beide ohne Vorzeichen.
+  if (Number.isNaN(value) || magnitude === format(0) || magnitude === format(Number.MIN_VALUE)) return magnitude;
   if (value < 0) return `-${magnitude}`;
   return plus ? `+${magnitude}` : magnitude;
 }

@@ -149,6 +149,7 @@ export function useCesiumBridge({
       if (!cameraTentative) {
         bridgeRef.current = null;
         cameraBridgeRef.current = null;
+        setGlobePlacementStatus(null);
         return;
       }
 
@@ -161,6 +162,7 @@ export function useCesiumBridge({
       if (isCancelled()) return;
       if (!modelTentative) {
         bridgeRef.current = null;
+        setGlobePlacementStatus(null);
         return;
       }
       const swissFrame = chSwisstopoSr(projectedCRS.name) !== null;
@@ -325,6 +327,11 @@ export function useCesiumBridge({
     setCesiumTerrainClipY,
     globePlacement,
     setGlobePlacementStatus,
+    // Caller-owned refs: stable, so they never cause a rebuild.
+    viewerRef,
+    viewerLifetimeRef,
+    bridgeRef,
+    cameraBridgeRef,
   ]);
 
   return { bridgeVersion };

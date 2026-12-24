@@ -1,25 +1,25 @@
 diff --git a/apps/viewer/src/components/viewer/PropertiesPanel.tsx b/apps/viewer/src/components/viewer/PropertiesPanel.tsx
-index 454db4df0547d74cd84ca0f07efaab5e76f8fb84..fbea36d92e325d504a16ac09769c23aead8ee2a5 100644
+index 3b7ad813dd0cec0f1ac5bf321cc5566a01c8de73..3bd28ded28fea22b93b90bd70ece930227ee0a4e 100644
 --- a/apps/viewer/src/components/viewer/PropertiesPanel.tsx
 +++ b/apps/viewer/src/components/viewer/PropertiesPanel.tsx
-@@ -6,7 +6,7 @@ import { isReleasedMesh } from '@/lib/released-mesh-provenance';
- import { releasedGeometryMetadata } from '@/lib/geometry-backing/released-geometry-metadata';
- import { useReleasedGeometryRevision } from '@/lib/geometry-backing/use-released-geometry-revision';
- import { effectiveTypeProperties, liveTypeOccurrences } from './properties/effectiveTypeProperties';
--import { Suspense, useMemo, useState, useCallback, useEffect } from 'react';
-+import { Suspense, useMemo, useState, useCallback, useEffect, useRef } from 'react';
- import { lazyChunk } from '@/lib/lazy-chunk';
+@@ -3,7 +3,7 @@
+  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
+ 
+ import { hasUnboundedOmittedPredefinedSets, isUnboundedSetsTruncated, useUnboundedEntityHydration } from '@/lib/unbounded/use-unbounded-hydration';
+-import { useMemo, useState, useCallback, useEffect } from 'react';
++import { useMemo, useState, useCallback, useEffect, useRef } from 'react';
+ import { usePendingPropertyFocus } from './properties/usePendingPropertyFocus';
  import { useTranslation } from '@/i18n';
- import { Building2, Layers, FileText, Calculator, Tag, MousePointer2, PenLine, ChevronDown } from 'lucide-react';
-@@ -40,6 +40,7 @@ import { viewerToIfcAxes } from '@/lib/geo/coordinate-frame';
- import { getEffectiveGeoreference } from '@/lib/geo/effective-georef';
- import { displayStoreyElevationMeters } from '@/lib/geo/storey-elevation';
- import { useRenderFrameOffsets } from '@/hooks/useRenderFrameOffsets';
+ import { ModelBadge } from './ModelBadge';
+@@ -30,6 +30,7 @@ import { EntityPositionSection } from './properties/EntityPositionSection';
+ import { createQueryAdapter } from '@/sdk/adapters/query-adapter';
+ import { groupMembersForRef } from './properties/merge-relationship-data';
+ import { filterMaterialPropertyGroups, filterPropertySets, filterQuantitySets, matchesPropertySearch, searchTabForHits } from './properties/propertySearch';
 +import { chSortPsetsChFirst } from '@/lib/ch/ch-psets';
- import { PropertySetCard } from './properties/PropertySetCard';
- import { FloodExposureCard } from './properties/FloodExposureCard';
- import { EditedQuantitiesSwitch, QuantitySetCard } from './properties/QuantitySetCard';
-@@ -95,6 +96,30 @@ const StructuralCard = lazyChunk(() => import('./properties/StructuralCard').the
+ import { PropertyFindBox } from './properties/PropertyFindBox';
+ import { findAssociationAttributes } from './properties/associationAttributeSearch';
+ import { SelectionSummaryPanel } from './properties/SelectionSummaryPanel';
+@@ -41,6 +42,29 @@ import { PropertiesTabsContent } from './properties/PropertiesTabsContent';
  
  export function PropertiesPanel() {
    const { t, locale } = useTranslation();
@@ -27,7 +27,6 @@ index 454db4df0547d74cd84ca0f07efaab5e76f8fb84..fbea36d92e325d504a16ac09769c23ae
 +  const propertiesFrameRef = useRef<HTMLDivElement>(null);
 +  const [compactFrame, setCompactFrame] = useState(false);
 +  const scrollWholePanel = isMobile || compactFrame;
-+  const PropertiesScrollArea = scrollWholePanel ? 'div' : ScrollArea;
 +
 +  // Keep the entire selected-entity inspector scrollable if its header
 +  // leaves too little room for the tab body, including in a desktop split.
@@ -50,19 +49,19 @@ index 454db4df0547d74cd84ca0f07efaab5e76f8fb84..fbea36d92e325d504a16ac09769c23ae
    // Display-unit converter overrides (issue #1573 proposal 2) — read once
    // here and threaded to every PropertySetCard/QuantitySetCard render site
    // below, plus the secondary EntityDataSection component.
-@@ -1011,8 +1036,8 @@ export function PropertiesPanel() {
-   const foundAttributes = renderedAttributes.filter((attr) => matchesPropertySearch(attr.name, findQuery) || matchesPropertySearch(attr.value, findQuery));
-   const foundStructure = renderedSpatialContainment?.filter((item) => matchesPropertySearch(item.label, findQuery) || matchesPropertySearch(item.value, findQuery));
+@@ -232,8 +256,8 @@ export function PropertiesPanel() {
+   const foundAttributes = attributes.filter((attr) => matchesPropertySearch(attr.name, findQuery) || matchesPropertySearch(attr.value, findQuery));
+   const foundStructure = spatialContainment?.filter((item) => matchesPropertySearch(item.label, findQuery) || matchesPropertySearch(item.value, findQuery));
    const foundZones = zoneMembership?.filter((item) => matchesPropertySearch(item.label, findQuery) || matchesPropertySearch(item.value, findQuery));
--  const foundOccurrence = filterPropertySets(renderedOccurrenceProperties, findQuery, projectUnits, unitDisplayOverrides, quantityUnitContext.status !== 'unavailable', locale);
--  const foundInherited = filterPropertySets(renderedInheritedTypeProperties, findQuery, projectUnits, unitDisplayOverrides, quantityUnitContext.status !== 'unavailable', locale);
-+  const foundOccurrence = chSortPsetsChFirst(filterPropertySets(renderedOccurrenceProperties, findQuery, projectUnits, unitDisplayOverrides, quantityUnitContext.status !== 'unavailable', locale));
-+  const foundInherited = chSortPsetsChFirst(filterPropertySets(renderedInheritedTypeProperties, findQuery, projectUnits, unitDisplayOverrides, quantityUnitContext.status !== 'unavailable', locale));
-   const foundQuantities = filterQuantitySets(renderedQuantities, findQuery, projectUnits, unitDisplayOverrides, locale, quantityUnitContext.status !== 'unavailable');
+-  const foundOccurrence = filterPropertySets(occurrenceProperties, findQuery, projectUnits, unitDisplayOverrides, quantityUnitContext.status !== 'unavailable', locale);
+-  const foundInherited = filterPropertySets(inheritedTypeProperties, findQuery, projectUnits, unitDisplayOverrides, quantityUnitContext.status !== 'unavailable', locale);
++  const foundOccurrence = chSortPsetsChFirst(filterPropertySets(occurrenceProperties, findQuery, projectUnits, unitDisplayOverrides, quantityUnitContext.status !== 'unavailable', locale));
++  const foundInherited = chSortPsetsChFirst(filterPropertySets(inheritedTypeProperties, findQuery, projectUnits, unitDisplayOverrides, quantityUnitContext.status !== 'unavailable', locale));
+   const foundQuantities = filterQuantitySets(quantities, findQuery, projectUnits, unitDisplayOverrides, locale, quantityUnitContext.status !== 'unavailable');
    // Own sets remain the canonical prefix; identical names do not identify ownership (#7382).
-   const foundInheritedQuantities = filterQuantitySets(renderedQuantitiesWithInheritedType.slice(renderedQuantities.length), findQuery, projectUnits, unitDisplayOverrides, locale, quantityUnitContext.status !== 'unavailable');
-@@ -1146,7 +1171,7 @@ export function PropertiesPanel() {
-   const entityGlobalId = renderedEntityGlobalId;
+   const foundInheritedQuantities = filterQuantitySets(renderedQuantitiesWithInheritedType.slice(quantities.length), findQuery, projectUnits, unitDisplayOverrides, locale, quantityUnitContext.status !== 'unavailable');
+@@ -306,7 +330,7 @@ export function PropertiesPanel() {
+   const unboundedPredefinedOmitted = hasUnboundedOmittedPredefinedSets(activeDataStore, selectedEntity?.expressId);
  
    return (
 -    <div className="h-full flex flex-col bg-background">
@@ -70,77 +69,112 @@ index 454db4df0547d74cd84ca0f07efaab5e76f8fb84..fbea36d92e325d504a16ac09769c23ae
        <EntityHeader
          name={entityName}
          entityType={entityType}
-@@ -1279,9 +1304,10 @@ export function PropertiesPanel() {
+@@ -379,6 +403,7 @@ export function PropertiesPanel() {
          </output>
        )}
-       <Tabs
-+        data-properties-tabs
-         value={propertiesActiveTab === 'bsdd' && !bsdd ? 'properties' : propertiesActiveTab}
-         onValueChange={(v) => setPropertiesActiveTab(v as 'properties' | 'quantities' | 'bsdd' | 'raw-step')}
--        className="flex-1 flex flex-col overflow-hidden"
-+        className={scrollWholePanel ? "block" : "flex-1 min-h-0 flex flex-col overflow-hidden"}
-       >
-         <TabsList className="properties-tabs-list w-full shrink-0">
-           <TabsTrigger
-@@ -1322,7 +1348,7 @@ export function PropertiesPanel() {
-           </TabsTrigger>
-         </TabsList>
+       <PropertiesTabsContent
++        scrollWholePanel={scrollWholePanel}
+         bsdd={bsdd} propertiesActiveTab={propertiesActiveTab} setPropertiesActiveTab={setPropertiesActiveTab}
+         selectedEntity={selectedEntity} entityType={entityType} activeDataStore={activeDataStore}
+         mutationViews={mutationViews} overlayAwareQuery={overlayAwareQuery} editMode={editMode}
+diff --git a/apps/viewer/src/components/viewer/properties/PropertiesTabsContent.tsx b/apps/viewer/src/components/viewer/properties/PropertiesTabsContent.tsx
+index 5fc0f18c38a36a1bdb9c4be34016010f27556255..ee43bdf6785309ce3a7b32713838b79274f696cd 100644
+--- a/apps/viewer/src/components/viewer/properties/PropertiesTabsContent.tsx
++++ b/apps/viewer/src/components/viewer/properties/PropertiesTabsContent.tsx
+@@ -40,6 +40,7 @@ const TaskEditCard = lazyChunk(() => import('./TaskEditCard').then((m) => ({ def
+ const RawStepCard = lazyChunk(() => import('./RawStepCard').then((m) => ({ default: m.RawStepCard })));
  
--        <ScrollArea className="flex-1 bg-background">
-+        <PropertiesScrollArea className="flex-1 min-h-0 bg-background">
-           <TabsContent value="properties" className="m-0 p-0 overflow-hidden">
-             {/* Task edit card — renders when exactly one Gantt task is selected. Shown above any
-                 entity properties because the user's attention shifted to editing the task, not the
-@@ -1372,6 +1398,7 @@ export function PropertiesPanel() {
-                       <PropertySetCard
-                         key={`occ-${pset.name}-${index}`}
-                         pset={pset}
-+                        showChGroup
-                         modelId={selectedEntity?.modelId}
-                         entityId={selectedEntity?.expressId}
-                         enableEditing={editMode}
-@@ -1396,6 +1423,7 @@ export function PropertiesPanel() {
-                       <PropertySetCard
-                         key={`type-${pset.name}-${index}`}
-                         pset={pset}
-+                        showChGroup
-                         modelId={selectedEntity?.modelId}
-                         entityId={renderedTypeProperties.typeId}
-                         enableEditing={editMode}
-@@ -1566,7 +1594,7 @@ export function PropertiesPanel() {
-               </p>
-             )}
-           </TabsContent>
--        </ScrollArea>
-+        </PropertiesScrollArea>
-       </Tabs>
-     </div>
+ export interface PropertiesTabsContentProps {
++  scrollWholePanel: boolean;
+   bsdd: boolean;
+   propertiesActiveTab: 'properties' | 'quantities' | 'bsdd' | 'raw-step';
+   setPropertiesActiveTab: (tab: 'properties' | 'quantities' | 'bsdd' | 'raw-step') => void;
+@@ -71,20 +72,22 @@ export interface PropertiesTabsContentProps {
+ /** Tabbed inspector body (Properties, Quantities, bSDD, Raw STEP) for a selected entity. */
+ export function PropertiesTabsContent(props: PropertiesTabsContentProps) {
+   const {
+-    bsdd, propertiesActiveTab, setPropertiesActiveTab, selectedEntity, entityType, activeDataStore,
++    scrollWholePanel, bsdd, propertiesActiveTab, setPropertiesActiveTab, selectedEntity, entityType, activeDataStore,
+     mutationViews, overlayAwareQuery, editMode, geometryEditMode, focusedPropKey, findQuery,
+     unitDisplayOverrides, data, foundOccurrence, foundInherited, foundQuantities, foundInheritedQuantities,
+     foundMaterialProperties, foundAssociations, hasAssociationHits, visibleClassificationCount,
+     visibleMaterialCount, visibleDocumentCount, onSelectRelatedEntity, onIsolateGroupMembers,
+   } = props;
+   const { t } = useTranslation();
++  const PropertiesScrollArea = scrollWholePanel ? 'div' : ScrollArea;
+   const unitsAvailable = data.quantityUnitContext.status !== 'unavailable';
+ 
+   return (
+     <Tabs
++      data-properties-tabs
+       value={propertiesActiveTab === 'bsdd' && !bsdd ? 'properties' : propertiesActiveTab}
+       onValueChange={(v) => setPropertiesActiveTab(v as 'properties' | 'quantities' | 'bsdd' | 'raw-step')}
+-      className="flex-1 flex flex-col overflow-hidden"
++      className={scrollWholePanel ? "block" : "flex-1 min-h-0 flex flex-col overflow-hidden"}
+     >
+       <TabsList className="properties-tabs-list w-full shrink-0">
+         <TabsTrigger value="properties" title={t('properties.panel.tab.properties')} className="properties-tab-trigger flex-1 min-w-0 text-xs">
+@@ -107,7 +110,7 @@ export function PropertiesTabsContent(props: PropertiesTabsContentProps) {
+         </TabsTrigger>
+       </TabsList>
+ 
+-      <ScrollArea className="flex-1 bg-background">
++      <PropertiesScrollArea className="flex-1 min-h-0 bg-background">
+         <TabsContent value="properties" className="m-0 p-0 overflow-hidden">
+           {data.singleSelectedTaskGlobalId && (
+             <div className="border-b border-border p-2">
+@@ -140,7 +143,7 @@ export function PropertiesTabsContent(props: PropertiesTabsContentProps) {
+                     </InspectorGroupLabel>
+                   )}
+                   {foundOccurrence.map((pset: PropertySet, index: number) => (
+-                    <PropertySetCard key={`occ-${pset.name}-${index}`} pset={pset} modelId={selectedEntity?.modelId} entityId={selectedEntity?.expressId} enableEditing={editMode} isTypeProperty={data.isTypeEntity} typeEditScope={data.isTypeEntity ? data.typeEditImpact ?? undefined : undefined} focusedPropKey={focusedPropKey} searchQuery={findQuery} sectionScope="occurrence" projectUnits={data.projectUnits} projectUnitsAvailable={unitsAvailable} unitDisplayOverrides={unitDisplayOverrides} />
++                    <PropertySetCard key={`occ-${pset.name}-${index}`} pset={pset} showChGroup modelId={selectedEntity?.modelId} entityId={selectedEntity?.expressId} enableEditing={editMode} isTypeProperty={data.isTypeEntity} typeEditScope={data.isTypeEntity ? data.typeEditImpact ?? undefined : undefined} focusedPropKey={focusedPropKey} searchQuery={findQuery} sectionScope="occurrence" projectUnits={data.projectUnits} projectUnitsAvailable={unitsAvailable} unitDisplayOverrides={unitDisplayOverrides} />
+                   ))}
+                 </>
+               )}
+@@ -150,7 +153,7 @@ export function PropertiesTabsContent(props: PropertiesTabsContentProps) {
+                     {t('properties.panel.typePropertiesGroupHeading', { typeName: data.typeProperties.typeName })}
+                   </InspectorGroupLabel>
+                   {foundInherited.map((pset: PropertySet, index: number) => (
+-                    <PropertySetCard key={`type-${pset.name}-${index}`} pset={pset} modelId={selectedEntity?.modelId} entityId={data.typeProperties!.typeId} enableEditing={editMode} isTypeProperty typeEditScope={data.typeEditImpact?.mode === 'inherited' ? data.typeEditImpact : undefined} focusedPropKey={focusedPropKey} searchQuery={findQuery} sectionScope="inherited" projectUnits={data.projectUnits} projectUnitsAvailable={unitsAvailable} unitDisplayOverrides={unitDisplayOverrides} />
++                    <PropertySetCard key={`type-${pset.name}-${index}`} pset={pset} showChGroup modelId={selectedEntity?.modelId} entityId={data.typeProperties!.typeId} enableEditing={editMode} isTypeProperty typeEditScope={data.typeEditImpact?.mode === 'inherited' ? data.typeEditImpact : undefined} focusedPropKey={focusedPropKey} searchQuery={findQuery} sectionScope="inherited" projectUnits={data.projectUnits} projectUnitsAvailable={unitsAvailable} unitDisplayOverrides={unitDisplayOverrides} />
+                   ))}
+                 </>
+               )}
+@@ -238,7 +241,7 @@ export function PropertiesTabsContent(props: PropertiesTabsContentProps) {
+             <p className="text-sm text-muted-foreground text-center py-8">{t('properties.panel.selectEntityForRawStep')}</p>
+           )}
+         </TabsContent>
+-      </ScrollArea>
++      </PropertiesScrollArea>
+     </Tabs>
    );
+ }
 diff --git a/apps/viewer/src/components/viewer/properties/PropertyFindBox.tsx b/apps/viewer/src/components/viewer/properties/PropertyFindBox.tsx
-index 5e7ec0538f32e8e2027c38f6540c3e11f5adb80f..842eeb459a1db7548fa683556dff4c3984e323e7 100644
+index fd7ac26859c47ef513b24194cc2a752ef55f9f54..f5cc63de033c6920788ec458d3bccf08607847e0 100644
 --- a/apps/viewer/src/components/viewer/properties/PropertyFindBox.tsx
 +++ b/apps/viewer/src/components/viewer/properties/PropertyFindBox.tsx
-@@ -5,6 +5,7 @@
- import { Search, X } from 'lucide-react';
+@@ -6,6 +6,7 @@ import { Search, X } from 'lucide-react';
+ import { Input } from '@/components/ui/input';
  import { IconButton } from '@/components/ui/icon-button';
  import { useTranslation } from '@/i18n';
 +import { chPropertyFilterKey } from '@/lib/ch/property-filter-key';
  
  /** Shared search control and empty state for all Properties sections (#5899). */
  export function PropertyFindBox({ value, onChange, hasMatches }: {
-@@ -17,6 +18,7 @@ export function PropertyFindBox({ value, onChange, hasMatches }: {
+@@ -18,6 +19,7 @@ export function PropertyFindBox({ value, onChange, hasMatches }: {
      <div className="flex items-center gap-2 border-b px-3 py-2 text-muted-foreground">
        <Search className="size-4 shrink-0" aria-hidden="true" />
-       <input type="text" role="searchbox" value={value} onChange={(event) => onChange(event.target.value)}
+       <Input type="search" value={value} onChange={(event) => onChange(event.target.value)}
 +        onKeyDown={(event) => chPropertyFilterKey(event, onChange)}
          aria-label={t('properties.panel.findLabel')} placeholder={t('properties.panel.findPlaceholder')}
-         className="min-w-0 flex-1 bg-transparent text-sm text-foreground outline-none placeholder:text-muted-foreground" />
-       {value && <IconButton label={t('properties.panel.clearFindLabel')} size="icon-xs" className="size-6 shrink-0" onClick={() => onChange('')}><X className="size-3" /></IconButton>}
+         className="h-auto min-w-0 flex-1 border-0 px-1 py-0.5 text-foreground shadow-none [&::-webkit-search-cancel-button]:hidden" />
+       {value && <IconButton label={t('properties.panel.clearFindLabel')} size="icon-2xs" className="shrink-0" onClick={() => onChange('')}><X /></IconButton>}
 diff --git a/apps/viewer/src/components/viewer/properties/PropertySetCard.tsx b/apps/viewer/src/components/viewer/properties/PropertySetCard.tsx
-index 606e1b20f9e281b962f3ba4281ead5ab9bf0b386..6bec46ab2d3858d41e3491d591898c9428248786 100644
+index fdf4be7256c64a217f9a1023eb89aaf35c673886..554462304c1213662d9e4c78af5ba8362eb25905 100644
 --- a/apps/viewer/src/components/viewer/properties/PropertySetCard.tsx
 +++ b/apps/viewer/src/components/viewer/properties/PropertySetCard.tsx
-@@ -22,6 +22,7 @@ import { usePersistentDisclosure } from './usePersistentDisclosure';
+@@ -23,6 +23,7 @@ import { usePersistentDisclosure } from './usePersistentDisclosure';
  import { PropertySearchHighlight } from './PropertySearchHighlight';
  import { propertyDisplayValue } from './propertyDisplayValue';
  import { cn } from '@/lib/utils';
@@ -148,7 +182,7 @@ index 606e1b20f9e281b962f3ba4281ead5ab9bf0b386..6bec46ab2d3858d41e3491d591898c94
  import { INSPECTOR_ROWS, INSPECTOR_SECTION, InspectorRow, InspectorSectionTrigger, isNumericDisplay } from './inspector-ui';
  
  export interface PropertySetCardProps {
-@@ -45,11 +46,13 @@ export interface PropertySetCardProps {
+@@ -46,11 +47,13 @@ export interface PropertySetCardProps {
     *  Omitted (or empty) keeps the existing unconverted-file-unit display. */
    unitDisplayOverrides?: Record<string, string>;
    searchQuery?: string;
@@ -163,7 +197,7 @@ index 606e1b20f9e281b962f3ba4281ead5ab9bf0b386..6bec46ab2d3858d41e3491d591898c94
    // Check if any property in this set is mutated
    const hasMutations = pset.properties.some(p => p.isMutated);
    const isNewPset = pset.isNewPset;
-@@ -77,6 +80,11 @@ export function PropertySetCard({ pset, modelId, entityId, enableEditing, isType
+@@ -81,6 +84,11 @@ export function PropertySetCard({ pset, modelId, entityId, enableEditing, isType
        <InspectorSectionTrigger
          title={<PropertySearchHighlight text={setDisplayName(pset.name, t('properties.propertySet.unnamed'))} query={searchQuery} />}
          count={pset.properties.length}
@@ -172,6 +206,6 @@ index 606e1b20f9e281b962f3ba4281ead5ab9bf0b386..6bec46ab2d3858d41e3491d591898c94
 +            {chGroupLabel}
 +          </Badge>
 +        )}
+         accessibleStatus={readOnlyStatus}
+         tooltip={readOnlyStatus}
          icon={<>
-           {isNewPset && (
-             <Tooltip>

@@ -1,8 +1,8 @@
 diff --git a/apps/viewer/src/lib/panels/layout-migration.ts b/apps/viewer/src/lib/panels/layout-migration.ts
-index f2def5f7a7788bc91e8b2e5b501b9807e75d8560..434a8de496da8c9d6249b4b731122392f8480c1a 100644
+index 462102af31c545102262d01b99f81332b9a3df20..f2d98bcc84c833ae8576cd56fe33ab269eb17352 100644
 --- a/apps/viewer/src/lib/panels/layout-migration.ts
 +++ b/apps/viewer/src/lib/panels/layout-migration.ts
-@@ -195,6 +195,13 @@ export function migrateSidebarLayout(raw: unknown, fallbackMode: SidebarMode = '
+@@ -271,6 +271,13 @@ export function migrateSidebarLayout(raw: unknown, fallbackMode: SidebarMode = '
      if (placement.hidden) restoredHidden.push(live);
      changes.push({ kind: 'restored', id: live });
    }
@@ -16,10 +16,10 @@ index f2def5f7a7788bc91e8b2e5b501b9807e75d8560..434a8de496da8c9d6249b4b731122392
    for (const id of DEFAULT_SIDEBAR_ORDER) {
      if (order.includes(id)) continue;
      const after = insertAfter(order, id, anchorForNewPanel(order, id));
-@@ -205,7 +212,8 @@ export function migrateSidebarLayout(raw: unknown, fallbackMode: SidebarMode = '
-     order.splice(order.indexOf(placement.id), 1);
-     insertAfter(order, placement.id, placement.after);
+@@ -289,7 +296,8 @@ export function migrateSidebarLayout(raw: unknown, fallbackMode: SidebarMode = '
+     if (currentIndex !== -1) order.splice(currentIndex, 1);
    }
+   insertRestoredByAnchor(order, orderToRestore);
 -  const hiddenIds = new Set<WorkspacePanelId>(restoredHidden);
 +  const newlyHidden = chLeisteStandardVersteckt(DEFAULT_SIDEBAR_ORDER.filter((id) => !known.has(id)));
 +  const hiddenIds = new Set<WorkspacePanelId>([...restoredHidden, ...newlyHidden]);

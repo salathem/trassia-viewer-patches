@@ -9,6 +9,7 @@
  */
 
 import { Suspense } from 'react';
+import { PlainButton } from '@/components/ui/plain-button';
 import { lazyChunk } from '@/lib/lazy-chunk';
 import { Mountain } from 'lucide-react';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -56,7 +57,7 @@ export function WorldViewSettings({ modelId, onSetOrthogonalHeight }: {
       )}
       {CH_AUTOMATIC_TERRAIN_HEIGHT && terrainHeight !== null && cesiumTerrainSaveHeight !== null && onSetOrthogonalHeight && (
         <div className="flex items-center gap-1 ml-5">
-          <button
+          <PlainButton
             onClick={() => {
               const current = useViewerStore.getState();
               if (modelId && current.cesiumSourceModelId === modelId && current.cesiumTerrainSaveHeight !== null) {
@@ -67,7 +68,7 @@ export function WorldViewSettings({ modelId, onSetOrthogonalHeight }: {
           >
             <Mountain className="h-2.5 w-2.5" />
             {t('properties.georef.setOrthogonalHeightButton', { value: terrainHeight })}
-          </button>
+          </PlainButton>
         </div>
       )}
       {/* Vertical-datum interpretation: OrthogonalHeight is orthometric by

@@ -1,63 +1,215 @@
-diff --git a/apps/viewer/src/hooks/useDrawingExport.pdfVectorPaths.test.tsx b/apps/viewer/src/hooks/useDrawingExport.pdfVectorPaths.test.tsx
-index 961b836a03a5d4a995e3e837a8e1df2b0e32f97e..4000485bae72d83ed147caa36cfdc098e2636d3b 100644
---- a/apps/viewer/src/hooks/useDrawingExport.pdfVectorPaths.test.tsx
-+++ b/apps/viewer/src/hooks/useDrawingExport.pdfVectorPaths.test.tsx
-@@ -43,6 +43,7 @@
+diff --git a/apps/viewer/src/hooks/drawingExportPdf.ts b/apps/viewer/src/hooks/drawingExportPdf.ts
+index 596ff5f8a61a512d33a3eb192e8c53b9be380dbb..e4bd4865176c96c84800a0f0540d686ce298b3b6 100644
+--- a/apps/viewer/src/hooks/drawingExportPdf.ts
++++ b/apps/viewer/src/hooks/drawingExportPdf.ts
+@@ -284,6 +284,7 @@ export async function createDrawingPdfArtifact(
+         }
+       }
+       const doc = new jsPDF({
++        compress: true,
+         unit: 'mm',
+         format: [widthMm, heightMm],
+         orientation: widthMm >= heightMm ? 'landscape' : 'portrait',
+diff --git a/apps/viewer/src/hooks/useDrawingExport.dimensions.test.tsx b/apps/viewer/src/hooks/useDrawingExport.dimensions.test.tsx
+index 9aac02124d0421c0e10deeb0aa56defa696bc585..a199f71b1f9baea637a9c6be9dc17642a1a78646 100644
+--- a/apps/viewer/src/hooks/useDrawingExport.dimensions.test.tsx
++++ b/apps/viewer/src/hooks/useDrawingExport.dimensions.test.tsx
+@@ -14,6 +14,7 @@
+  */
+ 
  import '@/test/setup-dom.js';
++import { pdfPlainText } from '@/test/pdf-plain-text';
+ import { afterEach, beforeEach, describe, it } from 'node:test';
+ import assert from 'node:assert/strict';
+ import { act } from 'react';
+@@ -108,7 +109,7 @@ async function exportFile(mime: string, run: (h: Handlers) => void, sheet = fals
+       blob = await file;
+     });
+     const bytes = new Uint8Array(await (blob as unknown as Blob).arrayBuffer());
+-    return new TextDecoder('latin1').decode(bytes);
++    return pdfPlainText(bytes);
+   } finally {
+     URL.createObjectURL = originalCreate;
+     if (root) await act(async () => { (root as Root).unmount(); });
+diff --git a/apps/viewer/src/hooks/useDrawingExport.ifcDimensionLabels.test.tsx b/apps/viewer/src/hooks/useDrawingExport.ifcDimensionLabels.test.tsx
+index eb3fbd2d2d2b44e42e03618663c7c2494f762f27..b4f270229a17207d894aa590f2cdf28a159d7346 100644
+--- a/apps/viewer/src/hooks/useDrawingExport.ifcDimensionLabels.test.tsx
++++ b/apps/viewer/src/hooks/useDrawingExport.ifcDimensionLabels.test.tsx
+@@ -5,6 +5,7 @@
+ // #13078: an IfcAnnotation DIMENSION line exports with its length, in the project unit, in SVG and DXF.
+ 
+ import '@/test/setup-dom.js';
++import { pdfPlainText } from '@/test/pdf-plain-text';
+ import { it } from 'node:test';
+ import assert from 'node:assert/strict';
+ import { MutablePropertyView } from '@ifc-lite/mutations';
+@@ -90,7 +91,8 @@ it('the DXF labels a DIMENSION line with TEXT only, at the same midpoint as the
+ });
+ 
+ it('the vector PDF writes the label as text (#13078)', async () => {
+-  const pdf = await (await exporter(await parse('.MILLI.'), dimensionAndLeader).createPdfArtifact(100)).blob.text();
++  const { blob } = await exporter(await parse('.MILLI.'), dimensionAndLeader).createPdfArtifact(100);
++  const pdf = pdfPlainText(new Uint8Array(await blob.arrayBuffer()));
+   assert.match(pdf, /\(4262\) Tj/);
+   assert.doesNotMatch(pdf, /\(1000\) Tj/);
+ });
+diff --git a/apps/viewer/src/hooks/useDrawingExport.levelMarkers.test.tsx b/apps/viewer/src/hooks/useDrawingExport.levelMarkers.test.tsx
+index 4bafdbcd969284b6e15679e09a7c3bd6b56eba80..4af33ae072cbc5a433c3d3672a3f015f91743c66 100644
+--- a/apps/viewer/src/hooks/useDrawingExport.levelMarkers.test.tsx
++++ b/apps/viewer/src/hooks/useDrawingExport.levelMarkers.test.tsx
+@@ -11,6 +11,7 @@
+  */
+ 
+ import '@/test/setup-dom.js';
++import { pdfPlainText } from '@/test/pdf-plain-text';
+ import { afterEach, describe, it } from 'node:test';
+ import assert from 'node:assert/strict';
+ import { act } from 'react';
+@@ -235,7 +236,7 @@ describe('useDrawingExport non-sheet level markers (#12707)', () => {
+     for (const axis of ['front', 'side'] as const) {
+       const handlers = mountHandlers(buildMarkedDrawing(axis), axis, 200);
+       const artifact = await handlers.createPdfArtifact(200);
+-      const pdf = new TextDecoder('latin1').decode(await artifact.blob.arrayBuffer());
++      const pdf = pdfPlainText(new Uint8Array(await artifact.blob.arrayBuffer()));
+ 
+       // Non-sheet PDF stays pure vector (no raster image XObject).
+       assert.doesNotMatch(pdf, /\/Subtype\s+\/Image/, `${axis}: non-sheet PDF must stay pure vector`);
+@@ -313,7 +314,7 @@ describe('useDrawingExport non-sheet level markers (#12707)', () => {
+     const { withLevelMarkers } = await import('@ifc-lite/drawing-2d');
+     const d = withLevelMarkers(buildMarkedDrawing('front'), [{ name: 'Upper\nGround\r\nFloor', elevation: 0, y: 0 }]);
+     const artifact = await mountHandlers(d, 'front', 100).createPdfArtifact(100);
+-    const pdf = new TextDecoder('latin1').decode(await artifact.blob.arrayBuffer());
++    const pdf = pdfPlainText(new Uint8Array(await artifact.blob.arrayBuffer()));
+     assert.ok(pdf.includes('(Upper Ground Floor \u00b10.00) Tj'), 'expected the label as one PDF text line');
+   });
+ 
+@@ -328,7 +329,7 @@ describe('useDrawingExport non-sheet level markers (#12707)', () => {
+     };
+     const handlers = mountHandlers(d, 'front', 100);
+     const artifact = await handlers.createPdfArtifact(100);
+-    const pdf = new TextDecoder('latin1').decode(await artifact.blob.arrayBuffer());
++    const pdf = pdfPlainText(new Uint8Array(await artifact.blob.arrayBuffer()));
+     const boxMatch = /\/MediaBox\s*\[\s*([-\d.]+)\s+([-\d.]+)\s+([-\d.]+)\s+([-\d.]+)\s*\]/.exec(pdf);
+     assert.ok(boxMatch, 'missing MediaBox');
+     const pageWidthMm = Number(boxMatch[3]) / PT_PER_MM;
+diff --git a/apps/viewer/src/hooks/useDrawingExport.pdfFills.test.tsx b/apps/viewer/src/hooks/useDrawingExport.pdfFills.test.tsx
+index b6ebb4e6e04caec8900d054db7608e6eb042ff54..ba09ccc2708a77a6dfc2ecb6ad552670f58207f2 100644
+--- a/apps/viewer/src/hooks/useDrawingExport.pdfFills.test.tsx
++++ b/apps/viewer/src/hooks/useDrawingExport.pdfFills.test.tsx
+@@ -12,6 +12,7 @@
+  */
+ 
+ import '@/test/setup-dom.js';
++import { pdfPlainText } from '@/test/pdf-plain-text';
  import { describe, it } from 'node:test';
  import assert from 'node:assert/strict';
-+import { inflateSync } from 'node:zlib';
  import { act } from 'react';
- import { createRoot, type Root } from 'react-dom/client';
- import {
-@@ -268,10 +269,26 @@ async function exportPdf(sheetEnabled: boolean, failDownload = false): Promise<s
-       if (failDownload) assert.equal(finished[0].detail, 'PDF download refused #7100');
-     });
-     if (failDownload) return '';
--    const bytes = new Uint8Array(await (blob as unknown as Blob).arrayBuffer());
+@@ -165,7 +166,7 @@ async function exportFile(format: Format, options: ExportOptions = {}): Promise<
+     await waitFor(() => blob !== null || failedJob() !== undefined, `the ${format} export finished`);
+     const job = failedJob();
+     if (job) throw new Error(`export failed: ${job.detail}`);
+-    return Buffer.from(await (blob as unknown as Blob).arrayBuffer()).toString('latin1');
++    return pdfPlainText(new Uint8Array(await (blob as unknown as Blob).arrayBuffer()));
+   } finally {
+     URL.createObjectURL = originalCreate;
+     if (root) await act(async () => { (root as Root).unmount(); });
+diff --git a/apps/viewer/src/hooks/useDrawingExport.penTable.test.tsx b/apps/viewer/src/hooks/useDrawingExport.penTable.test.tsx
+index f2e02b3f1fb3dbdb7584d375089d2d1e7f2788be..6f61a34ab29298e5f4c40a2c4b4fcbb22f6ac21d 100644
+--- a/apps/viewer/src/hooks/useDrawingExport.penTable.test.tsx
++++ b/apps/viewer/src/hooks/useDrawingExport.penTable.test.tsx
+@@ -14,6 +14,7 @@
+  */
+ 
+ import '@/test/setup-dom.js';
++import { pdfPlainText } from '@/test/pdf-plain-text';
+ import { describe, it } from 'node:test';
+ import assert from 'node:assert/strict';
+ import { act } from 'react';
+@@ -221,9 +222,7 @@ async function exportFile(
+       return sheetSvg.value;
+     }
+     const bytes = new Uint8Array(await (blob as Blob).arrayBuffer());
 -    let text = '';
 -    for (let i = 0; i < bytes.length; i++) text += String.fromCharCode(bytes[i]);
 -    return text;
-+    const bytes = Buffer.from(await (blob as unknown as Blob).arrayBuffer());
-+    const text = bytes.toString('latin1');
-+    const streamMarker = /\bstream\r?\n/g;
-+    const decoded = [text];
-+    let stream: RegExpExecArray | null;
-+    while ((stream = streamMarker.exec(text)) !== null) {
-+      const header = text.slice(text.lastIndexOf(' obj', stream.index), stream.index);
-+      const length = Number(header.match(/\/Length\s+(\d+)\b/)?.[1]);
-+      assert.ok(Number.isSafeInteger(length) && length >= 0, 'jsPDF writes a direct byte length');
-+      const start = streamMarker.lastIndex;
-+      const end = start + length;
-+      assert.ok(end <= bytes.length);
-+      if (/\/Filter\s*\/FlateDecode\b/.test(header)) {
-+        decoded.push(inflateSync(bytes.subarray(start, end)).toString('latin1'));
-+      }
-+      // A stream is binary and may itself contain the delimiter word.
-+      streamMarker.lastIndex = end;
-+    }
-+    assert.ok(decoded.length > 1, 'PDF contains losslessly compressed streams');
-+    return decoded.join('\n');
++    return pdfPlainText(bytes);
    } finally {
      URL.createObjectURL = originalCreate;
-     restoreRaster();
-diff --git a/apps/viewer/src/hooks/useDrawingExport.ts b/apps/viewer/src/hooks/useDrawingExport.ts
-index 342c3693484f10128c87b7d6717b05ad41b58d94..4cec2c1cce08490363185167c3baa4d0504d926f 100644
---- a/apps/viewer/src/hooks/useDrawingExport.ts
-+++ b/apps/viewer/src/hooks/useDrawingExport.ts
-@@ -872,6 +872,7 @@ export function createDrawingExport({
-         subject: `${activeSheet.name} · PDF` }, async () => {
-           const { jsPDF } = await import('jspdf');
-           const doc = new jsPDF({
-+            compress: true,
-             unit: 'mm',
-             format: [widthMm, heightMm],
-             orientation: widthMm >= heightMm ? 'landscape' : 'portrait',
-@@ -974,6 +975,7 @@ export function createDrawingExport({
-           }
-         }
-         const doc = new jsPDF({
-+          compress: true,
-           unit: 'mm',
-           format: [widthMm, heightMm],
-           orientation: widthMm >= heightMm ? 'landscape' : 'portrait',
+     DOMParser.prototype.parseFromString = originalParse;
+diff --git a/apps/viewer/src/hooks/useDrawingExport.planSymbols.test.tsx b/apps/viewer/src/hooks/useDrawingExport.planSymbols.test.tsx
+index 77a8622f8c9d2d6e471a1f761bc1eaadc48a8f7b..e78d135aeecd5cee9c4e85f38e93d7c52701565c 100644
+--- a/apps/viewer/src/hooks/useDrawingExport.planSymbols.test.tsx
++++ b/apps/viewer/src/hooks/useDrawingExport.planSymbols.test.tsx
+@@ -10,6 +10,7 @@
+  */
+ 
+ import '@/test/setup-dom.js';
++import { pdfPlainText } from '@/test/pdf-plain-text';
+ import { it } from 'node:test';
+ import assert from 'node:assert/strict';
+ import { act } from 'react';
+@@ -115,7 +116,7 @@ it('the sheet SVG draws the door swing in place of its body (#12672)', async ()
+ 
+ it('the PDF strokes the swing lines and not the body line (#12672)', async () => {
+   const strokes = async (source: Drawing2D) => {
+-    const pdf = new TextDecoder('latin1').decode(await (await (await exporter(source)).createPdfArtifact(50)).blob.arrayBuffer());
++    const pdf = pdfPlainText(new Uint8Array(await (await (await exporter(source)).createPdfArtifact(50)).blob.arrayBuffer()));
+     return (pdf.match(/ l\r?\nS/g) ?? []).length;
+   };
+   assert.equal(await strokes(drawing(true)) - await strokes(drawing(false)), symbol.lines.length - 1, 'two swing lines in, one body line out');
+@@ -131,9 +132,9 @@ it('applies graphic override stroke colour and lineWeight to plan symbols in SVG
+   const onSheet = await svgOf(drawing(true), true, { enabled: true, engine });
+   assert.match(direct, /data-symbol="door" stroke="#cc0000" stroke-width="0\.1000"/, 'direct SVG scales 2 mm override at 1:50 to 0.1 m');
+   assert.match(onSheet, /data-symbol="door" stroke="#cc0000" stroke-width="2\.0000"/, 'sheet SVG preserves the 2 mm override in paper units');
+-  const pdf = new TextDecoder('latin1').decode(
++  const pdf = pdfPlainText(new Uint8Array(
+     await (await (await exporter(drawing(true), false, { enabled: true, engine })).createPdfArtifact(50)).blob.arrayBuffer(),
+-  );
++  ));
+   assert.match(pdf, /0\.80* 0\.0* 0\.0* RG/, 'vector PDF applies the #cc0000 stroke override to the door symbol');
+   assert.match(pdf, /5\.669\d* w/, 'vector PDF applies the 2 mm (5.669 pt) lineWeight override to the door symbol');
+ });
+@@ -151,9 +152,9 @@ it('exports the door swing at the default weight when the override is NaN (#1267
+     assert.ok(svg.match(/<g id="plan-symbols"[^>]*>/)?.[0].includes(`stroke-width="${defaultWidth}"`));
+     assert.equal((svg.match(/data-symbol="door" stroke="#cc0000" x1=/g) ?? []).length, symbol.lines.length);
+   }
+-  const pdf = new TextDecoder('latin1').decode(
++  const pdf = pdfPlainText(new Uint8Array(
+     await (await (await exporter(source, false, overrides)).createPdfArtifact(50)).blob.arrayBuffer(),
+-  );
++  ));
+   assert.match(pdf, /0\.7086\d* w\r?\n0\.80* 0\.0* 0\.0* RG/, 'the red swing uses the default 0.25 mm weight');
+ });
+ 
+@@ -183,7 +184,7 @@ END-ISO-10303-21;`;
+     // Start PDF export; mutate FireRating out immediately while async export awaits jsPDF/references.
+     const pending = exp.createPdfArtifact(50);
+     view.deleteProperty(DOOR, 'Pset_DoorCommon', 'FireRating');
+-    const pdf = new TextDecoder('latin1').decode(await (await pending).blob.arrayBuffer());
++    const pdf = pdfPlainText(new Uint8Array(await (await pending).blob.arrayBuffer()));
+     assert.match(pdf, /0\.80* 0\.0* 0\.0* RG/, 'PDF must keep the click-time Fire Safety colour for the door symbol');
+   } finally {
+     useViewerStore.getState().resetViewerState();
+@@ -197,9 +198,9 @@ it('normalizes 8-digit hex override colours with alpha and falls back on invalid
+     criteria: { type: 'ifcType', ifcTypes: ['IfcDoor'] },
+     style: { strokeColor: '#1976D280' },
+   }]);
+-  const alphaPdf = new TextDecoder('latin1').decode(
++  const alphaPdf = pdfPlainText(new Uint8Array(
+     await (await (await exporter(drawing(true), false, { enabled: true, engine: alphaEngine })).createPdfArtifact(50)).blob.arrayBuffer(),
+-  );
++  ));
+   assert.doesNotMatch(alphaPdf, /#1976D280/, 'must not emit raw 8-digit hex operand to jsPDF');
+   assert.match(alphaPdf, /0\.10* 0\.460* 0\.820* RG/, 'normalized RGB stroke colour emitted');
+   assert.match(alphaPdf, /\/CA 0\.5\b/, 'stroke alpha applied via ExtGState');
+@@ -209,8 +210,8 @@ it('normalizes 8-digit hex override colours with alpha and falls back on invalid
+     criteria: { type: 'ifcType', ifcTypes: ['IfcDoor'] },
+     style: { strokeColor: 'not-a-color' },
+   }]);
+-  const invalidPdf = new TextDecoder('latin1').decode(
++  const invalidPdf = pdfPlainText(new Uint8Array(
+     await (await (await exporter(drawing(true), false, { enabled: true, engine: invalidEngine })).createPdfArtifact(50)).blob.arrayBuffer(),
+-  );
++  ));
+   assert.doesNotMatch(invalidPdf, /not-a-color/, 'must not emit invalid colour operand to jsPDF');
+ });

@@ -26,6 +26,7 @@ import {
 import { BOTTOM_PANEL_SETTER, isBottomPanel, isBottomPanelOpen } from '@/lib/panels/bottom-panels';
 import { useBottomPanelFlags } from './useBottomPanelFlags';
 import { openPanelWindow, closePanelWindow } from '@/services/panel-windows';
+import { stopPhotorealLazily } from '@/lib/photoreal/photoreal-state';
 
 export type PanelLocation = 'docked' | 'floating' | 'popped' | 'closed';
 
@@ -60,9 +61,16 @@ function setDockedVisible(id: AnalysisPanelId, visible: boolean): void {
     case 'clash': s.setClashPanelVisible(visible); break;
     case 'extensions': s.setExtensionsPanelVisible(visible); break;
     case 'sources': s.setSourcesPanelVisible(visible); break;
+    case 'collab':
+      s.setCollabPanelVisible(visible);
+      if (!visible && s.sidebarActivePanel === 'collab') s.setSidebarActivePanel('properties');
+      break;
     // Bottom-strip panels: one row of the table each (`BOTTOM_PANEL_SETTER`).
     case 'script': case 'gantt': case 'lists': case 'charts': case 'document': case 'flow': case 'drawing': case 'presentation': s[BOTTOM_PANEL_SETTER[id]](visible); break;
     case 'layers': s.setLayersPanelVisible(visible); break;
+    default:
+      if (!visible && s.sidebarActivePanel === id) s.setSidebarActivePanel('properties');
+      break;
   }
 }
 
@@ -183,6 +191,9 @@ export function usePanelControls(): PanelControls {
 
   const closePanel = useCallback((id: WorkspacePanelId) => {
     closePanelWindow(id); // close intent includes an unfinished pop-out request
+    // Render traces while its panel is open; a host header that closes it
+    // (the phone sheet, a floating window) stops it like the panel's own X.
+    if (id === 'render') stopPhotorealLazily();
     if (useViewerStore.getState().closeDockedSidebarPanel(id)) return;
     if (isLeftPanel(id)) {
       useViewerStore.getState().setLeftPanelCollapsed(true);

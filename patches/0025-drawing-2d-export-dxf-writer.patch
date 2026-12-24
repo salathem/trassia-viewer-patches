@@ -1,8 +1,8 @@
 diff --git a/packages/drawing-2d/src/index.ts b/packages/drawing-2d/src/index.ts
-index 82e66d2ef72493d68698a3ba62bed8a5994f8752..d7a639feb77d6e982c8d8c38cd8463b9e35fd04c 100644
+index dee48d0094d261c84a65b5f0fe24ef35ca9e6e7c..56ec6365a7dd375f14a60b040f8aa723200f2864 100644
 --- a/packages/drawing-2d/src/index.ts
 +++ b/packages/drawing-2d/src/index.ts
-@@ -225,12 +225,26 @@ export type { ColorRaster, ColorRasterOptions, RasterFit } from './color-raster.
+@@ -214,12 +214,26 @@ export type { ColorRaster, ColorRasterOptions, RasterFit } from './color-raster.
  // DXF EXPORT (issue #1861)
  // ═══════════════════════════════════════════════════════════════════════════
  
@@ -19,7 +19,7 @@ index 82e66d2ef72493d68698a3ba62bed8a5994f8752..d7a639feb77d6e982c8d8c38cd8463b9
 +// own header, its own `$INSUNITS` (patch 0011), its own layer-name sanitiser
 +// and its own extents bookkeeping — in the overlay. `cssToAci` stays private;
 +// it is not needed from outside.
- export { DXFExporter, exportToDXF, isDxfDimensionExportable } from './dxf-exporter.js';
+ export { DXFExporter, dxfPaperAxes, exportToDXF, isDxfDimensionExportable } from './dxf-exporter.js';
  export type { DXFExportOptions, DXFPolylineLayer, DXFText, DXFTextLayer, DXFUnderlayOptions } from './dxf-exporter.js';
  export { encodeDxfCp1252, type Cp1252EncodeResult } from './dxf/encoding.js'; // public: $DWGCODEPAGE ANSI_1252, not UTF-8
 +export { DxfWriter, sanitizeDxfLayerName } from './dxf/writer.js';
@@ -33,10 +33,10 @@ index 82e66d2ef72493d68698a3ba62bed8a5994f8752..d7a639feb77d6e982c8d8c38cd8463b9
  // ═══════════════════════════════════════════════════════════════════════════
  // GPU ACCELERATION
 diff --git a/scripts/api-surface.json b/scripts/api-surface.json
-index 63b28265fda912ca8e74569531de497bf91e6d50..e39ed5afdbfe71300a5dbea4259abf7305dc733c 100644
+index e74087e215d6a3f5472bc8ec495a7062da421c33..9ac8d36db6f0aae392ebb275e57fbade652de892 100644
 --- a/scripts/api-surface.json
 +++ b/scripts/api-surface.json
-@@ -5742,12 +5742,17 @@
+@@ -5833,12 +5833,17 @@
      "DxfDocument: interface",
      "DxfEntity: type",
      "DxfLayerInfo: interface",
@@ -54,10 +54,10 @@ index 63b28265fda912ca8e74569531de497bf91e6d50..e39ed5afdbfe71300a5dbea4259abf73
      "EPSILON: const",
      "EdgeData: interface",
      "EdgeExtractor: class",
-@@ -5991,6 +5996,7 @@
-     "renderTitleBlock: function",
-     "resolveObjectStyle: function",
+@@ -6132,6 +6137,7 @@
      "reversePolygon: function",
+     "sameMaterialCutKey: function",
+     "sectionGridSymbols: function",
 +    "sanitizeDxfLayerName",
      "signedAxisDepth: function",
      "signedDepth: function",

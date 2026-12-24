@@ -1,17 +1,17 @@
 diff --git a/apps/viewer/src/components/viewer/hierarchy/ModelHeaderRow.tsx b/apps/viewer/src/components/viewer/hierarchy/ModelHeaderRow.tsx
-index d69e210d981cbf1f84e79445a9d73cd7344ae109..5068680cc062d12382558767dc4f3545d1745fe5 100644
+index c4da80316474c7ca0fb29482934f3962ff48bee3..d58d140560e93ae03a82cbbce870a9ba2f4f1729 100644
 --- a/apps/viewer/src/components/viewer/hierarchy/ModelHeaderRow.tsx
 +++ b/apps/viewer/src/components/viewer/hierarchy/ModelHeaderRow.tsx
-@@ -115,9 +115,14 @@ export function ModelHeaderRow({
+@@ -125,9 +125,14 @@ export function ModelHeaderRow({
          )}
  
          <FileBox className="h-3.5 w-3.5 text-primary shrink-0" />
--        <span className="flex-1 min-w-0 text-sm truncate ml-1.5 text-zinc-900 dark:text-zinc-100">
+-        <span className="flex-1 min-w-0 text-sm truncate ml-1.5 text-foreground">
 -          {node.name}
 -        </span>
 +        <Tooltip>
 +          <TooltipTrigger asChild>
-+            <span tabIndex={0} className="flex-1 min-w-0 text-sm truncate ml-1.5 text-zinc-900 dark:text-zinc-100">
++            <span tabIndex={0} className="flex-1 min-w-0 text-sm truncate ml-1.5 text-foreground">
 +              {node.name}
 +            </span>
 +          </TooltipTrigger>

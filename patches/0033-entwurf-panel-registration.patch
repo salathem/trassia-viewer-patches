@@ -1,8 +1,8 @@
 diff --git a/apps/viewer/src/i18n/en.ts b/apps/viewer/src/i18n/en.ts
-index 50306d6f71d1aa30bab23d26652e8419ece82412..4c3590a05de481aa3cb2fffcdecb8253e52009ab 100644
+index 6fd1e7130afbcf0e7bae6370c9fcb96f108e31f8..985c8ed68640cb27ec5b3a9adf55873b0ca41f06 100644
 --- a/apps/viewer/src/i18n/en.ts
 +++ b/apps/viewer/src/i18n/en.ts
-@@ -170,6 +170,7 @@ import { zonesPanelEn } from './catalogues/zones-panel.en';
+@@ -78,6 +78,7 @@ import { siteLayersEn } from './catalogues/site-layers.en';
  
  /** English is assembled from feature catalogues so no locale becomes a monolith. */
  export const en = {
@@ -11,7 +11,7 @@ index 50306d6f71d1aa30bab23d26652e8419ece82412..4c3590a05de481aa3cb2fffcdecb8253
    'trassia.panel.kubatur': 'Cut and fill',
    'trassia.panel.drape': 'Terrain drape',
 diff --git a/apps/viewer/src/lib/agent-tools/operations/coverage-audit.ts b/apps/viewer/src/lib/agent-tools/operations/coverage-audit.ts
-index 2f8d882523117c9c01c29bccfa93a4bcf7cb074d..fba12740dbc8de204805dcaac3c3a968f5060ca3 100644
+index a447856e12b8234ea8344240e94562e60e3ee3d7..214f78ec927fe7a7c2123d100cfcaf9f1f8cf253 100644
 --- a/apps/viewer/src/lib/agent-tools/operations/coverage-audit.ts
 +++ b/apps/viewer/src/lib/agent-tools/operations/coverage-audit.ts
 @@ -10,6 +10,7 @@ export const panelControlAudits: Readonly<Record<WorkspacePanelId, readonly Audi
@@ -23,7 +23,7 @@ index 2f8d882523117c9c01c29bccfa93a4bcf7cb074d..fba12740dbc8de204805dcaac3c3a968
    model: ['authoring'], placement: ['authoring'], changes: ['authoring', 'core'], changeSets: ['authoring'],
    clash: ['clash'], validation: ['authoring'], idsStudio: ['authoring'], compare: ['coordination'], bcf: ['coordination'],
 diff --git a/apps/viewer/src/lib/panels/availability.ts b/apps/viewer/src/lib/panels/availability.ts
-index 91f8ba2d8e54da3618068f09e86deb9c6b7c4205..5488b1da2947aa29125a723d80461cbcd3f5ac32 100644
+index 35b02799d6a757276a6d2d715c66f23940482455..ca3d0d8eba81294cdfb78ce10487a47a870a9f73 100644
 --- a/apps/viewer/src/lib/panels/availability.ts
 +++ b/apps/viewer/src/lib/panels/availability.ts
 @@ -17,11 +17,12 @@
@@ -35,12 +35,12 @@ index 91f8ba2d8e54da3618068f09e86deb9c6b7c4205..5488b1da2947aa29125a723d80461cbc
  import { isFeatureEnabled, type FeatureId } from '@/lib/features';
  import type { WorkspacePanelId } from './registry';
  
--export const PANEL_FEATURE: Readonly<Record<Exclude<WorkspacePanelId, 'drape' | 'kubatur' | 'laengsschnitt' | 'hierarchy' | 'properties'>, FeatureId>> = {
-+export const PANEL_FEATURE: Readonly<Record<Exclude<WorkspacePanelId, 'drape' | 'kubatur' | 'laengsschnitt' | 'entwurf' | 'hierarchy' | 'properties'>, FeatureId>> = {
+-export const PANEL_FEATURE: Readonly<Record<Exclude<WorkspacePanelId, 'drape' | 'kubatur' | 'laengsschnitt' | 'hierarchy' | 'properties' | 'site'>, FeatureId>> = {
++export const PANEL_FEATURE: Readonly<Record<Exclude<WorkspacePanelId, 'drape' | 'kubatur' | 'laengsschnitt' | 'entwurf' | 'hierarchy' | 'properties' | 'site'>, FeatureId>> = {
    sources: 'files.sources',
    measurements: 'tools.measure',
    lens: 'view.lens',
-@@ -59,6 +60,7 @@ export const PANEL_FEATURE: Readonly<Record<Exclude<WorkspacePanelId, 'drape' |
+@@ -62,6 +63,7 @@ export const PANEL_FEATURE: Readonly<Record<Exclude<WorkspacePanelId, 'drape' |
  
  /** Whether the host left this panel's feature on. A panel that is not available never opens or renders. */
  export function isPanelAvailable(id: WorkspacePanelId): boolean {
@@ -49,40 +49,40 @@ index 91f8ba2d8e54da3618068f09e86deb9c6b7c4205..5488b1da2947aa29125a723d80461cbc
    return feature === undefined || isFeatureEnabled(feature);
  }
 diff --git a/apps/viewer/src/lib/panels/registry.ts b/apps/viewer/src/lib/panels/registry.ts
-index 6442ad4cd3b2312b33c0b0b30e4eb2fea88bccb8..8937f451568ca9c5bd75590720bd6cf4b255767f 100644
+index 048348d2c5e2bc0d6213937846c90e247f55bf3b..f02be96ac062417bd0546481bfbc3b80d497e422 100644
 --- a/apps/viewer/src/lib/panels/registry.ts
 +++ b/apps/viewer/src/lib/panels/registry.ts
 @@ -21,7 +21,8 @@
  // the viewer-embed bundle too, which has no unplugin-icons resolver for the
  // `~icons/viewer/*` virtual modules (#6315 broke that build).
- import { BarChart3, Bot, Box, CalendarRange, ChartLine, ClipboardCheck, ClipboardPen, Cloud, Coins, Crosshair, DraftingCompass, FileText, FileWarning, GitBranch, GitCompareArrows, History, Info, Link2, Layers as LayersIcon, ListChecks, ListTree, MessageSquare, Move3d, Paintbrush, Palette, PencilRuler, Presentation, Puzzle, Ruler, Scan, Sun, Table2, Terminal, type LucideIcon, Users, Workflow } from 'lucide-react';
+ import { BarChart3, Bot, Box, CalendarRange, ChartLine, ClipboardCheck, ClipboardPen, Cloud, Coins, Crosshair, DraftingCompass, FileText, FileWarning, GitBranch, GitCompareArrows, Globe, History, Info, Leaf, Link2, Layers as LayersIcon, ListChecks, ListTree, MessageSquare, Move3d, Paintbrush, Palette, PencilRuler, Presentation, Puzzle, Ruler, Scan, Sun, SunDim, Table2, Terminal, type LucideIcon, Users, Workflow } from 'lucide-react';
 -import { Mountain, ChartSpline } from 'lucide-react';
 +import { chEntwurfAktiv } from '@/lib/ch/entwurf/entwurf-flag';
 +import { Mountain, ChartSpline, Route } from 'lucide-react';
  import type { TranslationKey } from '@/i18n';
+ import { RenderPanelIcon } from '@/components/viewer/render-panel-icon';
  
- /** Every panel reachable from the unified sidebar rail. `properties` is the
-@@ -67,6 +68,7 @@ export type WorkspacePanelId =
+@@ -70,6 +71,7 @@ export type WorkspacePanelId =
    | 'drape'
    | 'kubatur'
    | 'laengsschnitt'
 +  | 'entwurf'
-   | 'influx';
- 
- /** Shared task grouping for the rail, ribbon panel browser, and palette commands (#5873). */
-@@ -221,6 +223,7 @@ export const WORKSPACE_PANELS: readonly WorkspacePanelDef[] = [
+   | 'influx'
+   | 'lca'
+   | 'site';
+@@ -242,6 +244,7 @@ export const WORKSPACE_PANELS: readonly WorkspacePanelDef[] = [
    { id: 'drape', titleKey: 'trassia.panel.drape', Icon: Mountain, group: 'author', region: 'side' },
    { id: 'kubatur', titleKey: 'trassia.panel.kubatur', Icon: Ruler, group: 'quantify', region: 'side' },
    { id: 'laengsschnitt', titleKey: 'trassia.panel.laengsschnitt', Icon: ChartSpline, group: 'author', region: 'side', prefersWide: true },
 +  ...(chEntwurfAktiv() ? [{ id: 'entwurf' as const, titleKey: 'trassia.panel.entwurf' as const, Icon: Route, group: 'author' as const, region: 'side' as const, prefersWide: true }] : []),
- ];
- 
- /** How a panel opened on an empty viewer offers a way to a model
+   { id: 'render', titleKey: 'ribbon.view.render', Icon: RenderPanelIcon, group: 'publish', region: 'side' },
+   // Life cycle assessment of the loaded models' materials (#13356). APPENDED (no Alt shortcut).
+   { id: 'lca', titleKey: 'lcaPanel.title', Icon: Leaf, group: 'quantify', region: 'side', prefersWide: true },
 diff --git a/apps/viewer/src/lib/panels/renderPanelBody.tsx b/apps/viewer/src/lib/panels/renderPanelBody.tsx
-index 015aad07c5b4f77a26e11eb06e3b5d35f724fb98..fc8642c5803d940e0c723243579a48554948a0f0 100644
+index b45ab02e61475367e2a7954618832ca5156d00b5..35a792d210ef940256547a1246fd2d7bc40d48c4 100644
 --- a/apps/viewer/src/lib/panels/renderPanelBody.tsx
 +++ b/apps/viewer/src/lib/panels/renderPanelBody.tsx
-@@ -46,6 +46,18 @@ import { ChKubaturPanel } from '@/components/viewer/ChKubaturPanel';
+@@ -48,6 +48,18 @@ import { ChKubaturPanel } from '@/components/viewer/ChKubaturPanel';
  // Trassia overlay (not upstream) — Paket V-LAENGSSCHNITT, siehe
  // ChLaengsschnittPanel.tsx.
  import { ChLaengsschnittPanel } from '@/components/viewer/ChLaengsschnittPanel';
@@ -98,10 +98,10 @@ index 015aad07c5b4f77a26e11eb06e3b5d35f724fb98..fc8642c5803d940e0c723243579a4855
 +// Eigene kleine Fehlergrenze: die Upstream-ChunkErrorBoundary nimmt seit 10.x nur
 +// feste Upstream-Beschriftungen an (siehe ChEntwurfFehlergrenze.tsx).
 +import { ChEntwurfFehlergrenze } from '@/components/viewer/ChEntwurfFehlergrenze';
+ import { lazyViewerRuntimeChunk } from '@/sdk/lazy-viewer-runtime';
+ import { ensureMutationAuthoringRuntime } from '@/store/slices/mutationSlice.entry';
  import { useViewerStore } from '@/store';
- // Lazy: the Layers panel pulls in @ifc-lite/merge (engine + blake3); a
- // dynamic chunk keeps it out of the initial bundle until first opened.
-@@ -225,6 +237,14 @@ function panelBody(id: WorkspacePanelId, onClose: () => void): ReactNode {
+@@ -256,6 +268,14 @@ function panelBody(id: WorkspacePanelId, onClose: () => void): ReactNode {
      case 'drape': return <ChDrapePanel onClose={onClose} />;
      case 'kubatur': return <ChKubaturPanel onClose={onClose} />;
      case 'laengsschnitt': return <ChLaengsschnittPanel onClose={onClose} />;
@@ -113,6 +113,6 @@ index 015aad07c5b4f77a26e11eb06e3b5d35f724fb98..fc8642c5803d940e0c723243579a4855
 +        </Suspense>
 +      </ChEntwurfFehlergrenze>
 +    );
-     case 'changeSets': return <ChangeSetPanel onClose={onClose} />;
+     case 'changeSets': return <DeferredPanel id="changeSets" onClose={onClose} load={loadChangeSetPanel} />;
    }
  }

@@ -1,18 +1,18 @@
 diff --git a/apps/viewer/src/components/viewer/Drawing2DCanvas.tsx b/apps/viewer/src/components/viewer/Drawing2DCanvas.tsx
-index ea3eb505ced97b8cf120d5ce3078464622572a39..b7558a418279ae617bba8bd5e07ff813fab63f62 100644
+index 10a157d6130b23377055e91a6a67b86f33323456..804751c98e9c0ae65ed3c3804d1be912420e4ada 100644
 --- a/apps/viewer/src/components/viewer/Drawing2DCanvas.tsx
 +++ b/apps/viewer/src/components/viewer/Drawing2DCanvas.tsx
-@@ -25,6 +25,9 @@ import { drawMeasurements2D } from './drawing/drawMeasure2D';
+@@ -22,6 +22,9 @@ import { drawingViewMapping, type SheetPlacement } from '@/lib/drawing2d-markup/
+ import { drawMeasurements2D } from './drawing/drawMeasure2D';
  import { drawDimensions2D, sheetViewportScreenRect, type DimensionScene, type ScreenClipRect } from './drawing/drawDimensions2D';
- import { lineCullBox, lineInCullBox } from '@/lib/drawing2d-markup/drawing-line-cull';
  import { type CachedSheetTransform } from '@/lib/drawing/sheet-geometry-key';
 +// Trassia overlay (not upstream) — Paket P3-NP: Bemassung zwischen Bruchkanten.
 +import { chNpLayout, chNpZeichnen, type ChNpFarben } from '@/lib/ch/np/np-zeichnen';
 +
- import { resolveSheetTransform } from '@/lib/drawing/sheet-transform';
+ import { resolveSheetTransform, sheetBoundsForDrawing } from '@/lib/drawing/sheet-transform';
+ import { sheetNorthArrow } from '@/lib/drawing/sheet-north-arrow';
  import { useDrawingElementPropertiesLookup } from '@/hooks/useDrawingElementPropertiesLookup';
- import { markActiveDrawingCanvasRendered, registerActiveDrawingCanvas } from '@/lib/drawing/active-canvas-snapshot';
-@@ -235,6 +238,14 @@ interface Drawing2DCanvasProps {
+@@ -104,6 +107,14 @@ interface Drawing2DCanvasProps {
    // white regardless (#5496). Defaults to the light-theme reading so every
    // existing caller (there is exactly one, `DrawingCanvasView`) that doesn't
    // pass it yet keeps today's white-paper look.
@@ -27,7 +27,7 @@ index ea3eb505ced97b8cf120d5ce3078464622572a39..b7558a418279ae617bba8bd5e07ff813
    paperTheme?: DrawingPaperTheme;
  }
  
-@@ -277,6 +288,11 @@ export function Drawing2DCanvas({
+@@ -146,6 +157,11 @@ export function Drawing2DCanvas({
    scanOpacity = 1,
    scanOutline,
    unitDisplayOverrides = EMPTY_UNIT_DISPLAY_OVERRIDES,
@@ -39,11 +39,10 @@ index ea3eb505ced97b8cf120d5ce3078464622572a39..b7558a418279ae617bba8bd5e07ff813
    paperTheme = DEFAULT_PAPER_THEME,
  }: Drawing2DCanvasProps): React.ReactElement {
    const referenceImages = useReferenceImagesForDrawing(drawing.config.plane);
-@@ -1572,8 +1588,65 @@ export function Drawing2DCanvas({
-         }
-       }
+@@ -297,6 +313,62 @@ export function Drawing2DCanvas({
      }
-+
+     drawAnnotationSelection2D(ctx, markupCoords, markupInput);
+ 
 +    // ═══════════════════════════════════════════════════════════════════════
 +    // Trassia overlay (not upstream) — Paket P3-NP:
 +    // BEMASSUNG ZWISCHEN DEN BRUCHKANTEN (Bildschirmraum)
@@ -101,8 +100,13 @@ index ea3eb505ced97b8cf120d5ce3078464622572a39..b7558a418279ae617bba8bd5e07ff813
 +      );
 +    }
      markActiveDrawingCanvasRendered(canvas, snapshotSourceDrawing, textAnnotationEditing === null);
--  }, [referenceImages, drawing, snapshotSourceDrawing, transform, showHiddenLines, canvasSize, overrideEngine, overridesEnabled, getElementProperties, entityColorMap, useIfcMaterials, measureMode, measureStart, measureCurrent, measureResults, measureSnapPoint, sheetEnabled, activeSheet, sectionAxis, isPinned, annotation2DActiveTool, annotation2DCursorPos, polygonAreaPoints, polygonAreaResults, textAnnotations, textAnnotationEditing, cloudAnnotationPoints, cloudAnnotations, selectedAnnotation, dimensionScene, ifcAnnotationLines, ifcAnnotationTexts, ifcAnnotationFills, dxfUnderlays, scanPoints, scanOpacity, scanOutline, unitDisplayOverrides, paperTheme]);
-+  }, [chNpMarken, chNpBemassungen, chNpKlassenLabel, chNpHerkunft, referenceImages, drawing, snapshotSourceDrawing, transform, showHiddenLines, canvasSize, overrideEngine, overridesEnabled, getElementProperties, entityColorMap, useIfcMaterials, measureMode, measureStart, measureCurrent, measureResults, measureSnapPoint, sheetEnabled, activeSheet, sectionAxis, isPinned, annotation2DActiveTool, annotation2DCursorPos, polygonAreaPoints, polygonAreaResults, textAnnotations, textAnnotationEditing, cloudAnnotationPoints, cloudAnnotations, selectedAnnotation, dimensionScene, ifcAnnotationLines, ifcAnnotationTexts, ifcAnnotationFills, dxfUnderlays, scanPoints, scanOpacity, scanOutline, unitDisplayOverrides, paperTheme]);
+   }, [
+     referenceImages, drawing, snapshotSourceDrawing, transform, showHiddenLines, canvasSize,
+@@ -308,6 +380,7 @@ export function Drawing2DCanvas({
+     selectedAnnotation, dimensionScene, ifcAnnotationLines, ifcAnnotationTexts,
+     ifcAnnotationFills, dxfUnderlays, scanPoints, scanOpacity, scanOutline,
+     unitDisplayOverrides, paperTheme,
++    chNpMarken, chNpBemassungen, chNpKlassenLabel, chNpHerkunft,
+   ]);
  
    return (
-     <canvas

@@ -20,7 +20,9 @@
  * model load must survive a device loss.
  */
 
+import { rememberModelLoaded } from '@/lib/model-load-history';
 import { markModelLoadEnded } from './modelLoadEnd.js';
+import { clearDirectScoutOnCancel } from './ingest/earlyScoutSlot.js';
 import { getViewerStoreApi } from '@/store';
 import { selectActiveLoadProgress, selectLoadCanceller } from '@/store/slices/loadingSlice';
 import { beginActivity, discardActivity, finishActivity, updateActivity } from '@/lib/activity/activity-journal';
@@ -36,6 +38,8 @@ interface LoadActivity {
   handedOff?: boolean;
   /** While set, Cancel calls this instead of discarding the load. */
   interrupt?: () => void;
+  /** Trassia (0085): the user pressed Cancel; a primary then brings the replaced scene back (ingest/primaryReplacement.ts). */
+  userCancelled?: boolean;
 }
 
 /** Per-load publication and error evidence; shared UI flags cannot settle a file. */
@@ -43,6 +47,7 @@ export function createModelLoadActivity(subject: string) {
   return {
     subject, published: false, cancelled: false, handedOff: false, error: undefined as string | undefined,
     interrupt: undefined as (() => void) | undefined,
+    userCancelled: false as boolean | undefined,
     fail(message: string): string {
       this.error = message;
       return message;
@@ -128,6 +133,17 @@ const pendingAdmissions = new Set<() => void>();
 /** Whether any model load is admitted and unfinished, including a primary still waiting to commit. */
 export function isModelLoadPending(): boolean { return pendingLoads.size > 0; }
 
+const noLoadPendingWaiters = new Set<() => void>();
+/** Resolves once no model load is pending (at once when none is), or when `signal` aborts, dropping the waiter. */
+export function whenNoLoadPending(signal?: AbortSignal): Promise<void> {
+  if (pendingLoads.size === 0 || signal?.aborted) return Promise.resolve();
+  return new Promise((resolve) => {
+    const done = () => { noLoadPendingWaiters.delete(done); signal?.removeEventListener('abort', done); resolve(); };
+    noLoadPendingWaiters.add(done);
+    signal?.addEventListener('abort', done, { once: true });
+  });
+}
+
 /** Work waiting to start a load, keyed to the newer load starts that supersede it. */
 const supersessionWatches = new Map<AbortController, 'primary' | 'any'>();
 
@@ -157,6 +173,8 @@ export function installModelLoadCanceller(
   activity?: LoadActivity,
   replacementCommitted: () => boolean = () => true,
   deferPrimarySupersession = false,
+  /** A supersession watch this load does not abort: the watch of the work that started it (ModelLoadOptions.supersessionExempt). */
+  exempt?: AbortSignal,
   cancellation?: ModelLoadOptions['cancellation'],
 ): (() => void) & { commit(): void } {
   const store = getViewerStoreApi();
@@ -177,11 +195,13 @@ export function installModelLoadCanceller(
     else if (jobId && activity) {
       // Superseded (Cancel, or a new primary load): the load did not run to an end of its own.
       const { outcome, detail, detailKey } = abandoned ? { outcome: 'cancelled' as const } : activity.result(cancelRequested);
+      if (outcome === 'completed') rememberModelLoaded();
       finishActivity(jobId, outcome, { ...(detail ? { detail } : {}), ...(detailKey ? { detailKey } : {}) });
     }
     pendingLoads.delete(abandon);
     pendingAdmissions.delete(abandon);
     supersededLoads.clear(); supersededWatches.clear();
+    if (pendingLoads.size === 0) { for (const resolve of noLoadPendingWaiters) resolve(); noLoadPendingWaiters.clear(); }
     if (store.getState().activeLoadCanceller === cancel) {
       store.getState().setActiveLoadCanceller([...pendingLoads.values()].at(-1) ?? null);
     }
@@ -208,6 +228,7 @@ export function installModelLoadCanceller(
     cancelRequested = true;
     // A retained run keeps its published products; its stream then completes the load.
     if (activity?.interrupt) { activity.interrupt(); return; }
+    if (activity) activity.userCancelled = true;
     // Keep the native cancellation counter for other load observers.
     store.getState().noteLoadCancelled();
     // A primary's scene is the one every pending federated add is joining
@@ -229,6 +250,7 @@ export function installModelLoadCanceller(
       // The same reset a primary load starts with (useIfcLoader.loadFile).
       state.resetViewerState();
       state.clearAllModels();
+      clearDirectScoutOnCancel();
       state.clearLayerStack();
     } else {
       // A federated add has not registered its model yet. Clear only load UI
@@ -242,13 +264,19 @@ export function installModelLoadCanceller(
     if (committed || released) return;
     committed = true;
     pendingAdmissions.delete(abandon);
+    // Abort listeners can register new watches. Only abort those present at commit.
+    // eslint-disable-next-line unicorn/no-useless-spread
     for (const [watch, scope] of [...supersessionWatches]) {
-      if ((scope === 'primary' && kind !== 'primary') || (deferPrimarySupersession && !supersededWatches.has(watch))) continue;
+      if ((scope === 'primary' && kind !== 'primary') || (deferPrimarySupersession && !supersededWatches.has(watch)) || watch.signal === exempt) continue;
       supersessionWatches.delete(watch); watch.abort();
     }
+    // Releasing a load can clear its supersession set during a callback.
+    // eslint-disable-next-line unicorn/no-useless-spread
     if (kind === 'primary') for (const previous of [...supersededLoads]) previous();
   };
   if (kind === 'primary' && deferPrimarySupersession) {
+    // Cancellation can admit another load. Leave new admissions for the next pass.
+    // eslint-disable-next-line unicorn/no-useless-spread
     for (const previous of [...pendingAdmissions]) previous();
     pendingAdmissions.add(abandon);
   } else commit();

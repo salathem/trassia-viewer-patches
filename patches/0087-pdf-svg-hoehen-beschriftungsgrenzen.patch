@@ -1,154 +1,158 @@
-diff --git a/apps/viewer/src/hooks/useDrawingExport.ts b/apps/viewer/src/hooks/useDrawingExport.ts
-index 30d72bb8f83d8fcf67639d43250fb5917fe179d9..342c3693484f10128c87b7d6717b05ad41b58d94 100644
---- a/apps/viewer/src/hooks/useDrawingExport.ts
-+++ b/apps/viewer/src/hooks/useDrawingExport.ts
-@@ -3,7 +3,13 @@
-  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
- 
- import { useEffect, useMemo } from 'react';
--import { registerChSeriesExport, type ChSeriesExportBridge } from '@/lib/ch/qp-serie-export';
-+import {
-+  chPdfAnnotationPaper,
-+  chSvgIncludeAnnotationBounds,
-+  chSvgPaperSize,
-+  registerChSeriesExport,
-+  type ChSeriesExportBridge,
-+} from '@/lib/ch/qp-serie-export';
- import { useChQpHeightAnnotations } from '@/hooks/useChQpHeightAnnotations';
- import { resolvedElementTags, elementTagsSvg } from '@/lib/drawing/element-tags';
- import { escapeTagXml as escapeXml, elementTagsDxf, drawElementTagsPdf } from '@/lib/drawing/element-tag-export';
-@@ -139,6 +145,13 @@ export interface NativeDrawingArtifact { blob: Blob; filename: string; warnings:
- class NoNativeDrawingError extends Error { constructor() { super('No completed native drawing is available.'); } }
+diff --git a/apps/viewer/src/hooks/drawingExportPdf.ts b/apps/viewer/src/hooks/drawingExportPdf.ts
+index 6aad017c67b896639cc96f35325d139fd43245e4..596ff5f8a61a512d33a3eb192e8c53b9be380dbb 100644
+--- a/apps/viewer/src/hooks/drawingExportPdf.ts
++++ b/apps/viewer/src/hooks/drawingExportPdf.ts
+@@ -26,6 +26,7 @@ import type { DxfUnderlayRenderData } from '@/hooks/useDxfUnderlay';
+ import { useViewerStore } from '@/store';
+ import { rasterizeSvgToPngDataUrl, SHEET_PDF_DPI } from './drawing-svg-raster';
+ import { drawSheetSvgAsVector } from '@/lib/export/sheet-pdf-vector';
++import { chPdfAnnotationPaper, chSvgPaperSize } from '@/lib/ch/qp-serie-export';
+ import type { CutPolygonStyleContext } from '@/components/viewer/drawing/cut-polygon-style';
+ import { drawCutPolygonsPdf, isPagePoint, prepareCutPolygonsPdf, type PdfCutPolygon } from '@/lib/export/section-pdf-cut-polygons';
+ import { boundsWithDimensions, drawDimensionsPdf } from '@/lib/export/dimension-export';
+@@ -37,6 +38,13 @@ import type { NativeDrawingArtifact, UseDrawingExportParams } from './useDrawing
  /** A requested 1:N scale whose page layout is out of range (shown with the scale-specific message). */
- class InvalidPdfScaleError extends Error {}
-+
+ export class InvalidPdfScaleError extends Error {}
+ 
 +function assertPdfPageSize(doc: import('jspdf').jsPDF, width: number, height: number): void {
 +  const page = doc.internal.pageSize;
 +  if (Math.abs(page.getWidth() - width) > 0.001 || Math.abs(page.getHeight() - height) > 0.001) {
 +    throw new InvalidPdfScaleError('Das PDF-Blatt mit Höhenbeschriftung überschreitet die Seitengrenze.');
 +  }
 +}
- export interface UseDrawingExportResult {
-   seriesExport: ChSeriesExportBridge | null;
-   createSvgArtifact(): NativeDrawingArtifact;
-@@ -458,7 +471,7 @@ export function createDrawingExport({
-     svg += elementTagsSvg(resolvedElementTags(drawing), (x, y) => ({ x: flipX ? -x : x, y: flipY ? -y : y }), mmToModel(3.5));
-     svg += dimensionsToSvg(dims, (x, y) => ({ x: flipX ? -x : x, y: flipY ? -y : y }), mmToModel);
-     svg += '</svg>';
--    return svg;
-+    return exportTextAnnotations.some((annotation) => annotation.text.trim()) ? chSvgIncludeAnnotationBounds(svg) : svg;
-   };
- 
-   // Generate SVG with drawing sheet (frame, title block, scale bar)
-@@ -680,7 +693,7 @@ export function createDrawingExport({
-     svg += '\n';
- 
-     svg += '</svg>';
--    return svg;
-+    return heightAnnotations.length > 0 ? chSvgIncludeAnnotationBounds(svg) : svg;
-   };
-   const createSvgArtifact = (): NativeDrawingArtifact => {
-     const svg = sheetEnabled && activeSheet ? generateSheetSVG() : generateExportSVG();
-@@ -854,16 +867,17 @@ export function createDrawingExport({
-     if (sheetEnabled && activeSheet) {
-       const svg = generateSheetSVG();
-       if (!svg) throw new Error('No completed native sheet is available.');
--      const { widthMm, heightMm } = activeSheet.paper;
-+      const { width: widthMm, height: heightMm } = chSvgPaperSize(svg);
-       return recordActivity({ kind: 'export', title: 'activityTray.job.export', panel: 'drawing',
-         subject: `${activeSheet.name} · PDF` }, async () => {
-           const { jsPDF } = await import('jspdf');
--          const { dataUrl, fit } = await rasterizeSvgToPngDataUrl(svg, widthMm, heightMm);
-           const doc = new jsPDF({
-             unit: 'mm',
-             format: [widthMm, heightMm],
-             orientation: widthMm >= heightMm ? 'landscape' : 'portrait',
-           });
-+          if (heightAnnotations.length > 0) assertPdfPageSize(doc, widthMm, heightMm);
-+          const { dataUrl, fit } = await rasterizeSvgToPngDataUrl(svg, widthMm, heightMm);
-           // Full paper rectangle, deliberately NOT `fit.widthPx / dpi`: the
-           // image must span the sheet whatever the raster cost, or a capped
-           // export would print a smaller sheet at the same nominal scale.
-@@ -914,26 +928,57 @@ export function createDrawingExport({
-     let layout: PdfScaleLayout;
-     try { layout = computePdfSectionLayout(boundsWithDimensions(drawing.bounds, dimensionSnapshot), currentAxis, effectiveScale, 10); }
-     catch (err) { throw new InvalidPdfScaleError(err instanceof Error ? err.message : String(err)); }
--    const mapPoint = makeSectionMapPoint(currentAxis, layout);
-+    const baseMapPoint = makeSectionMapPoint(currentAxis, layout);
- 
--    // Prepared before the reference snapshot is taken, so a throw here cannot
--    // strand it.
--    const cutPolygons = prepareCutPolygonsPdf(drawing.cutPolygons, cutPolygonStyleContext(), mapPoint);
--    const referenceSnapshot = snapshotDrawingReferences(useViewerStore.getState(), drawing.config.plane);
-     // Own mapped vectors at click time; model/reference edits during async export
-     // cannot replace the geometry whose bounds/scale were used above.
-+    const baseCutPolygons = prepareCutPolygonsPdf(drawing.cutPolygons, cutPolygonStyleContext(), baseMapPoint);
-     const vectorSnapshot = structuredClone(dxfUnderlays);
-     const tagSnapshot = resolvedElementTags(drawing);
-+    const referenceSnapshot = snapshotDrawingReferences(useViewerStore.getState(), drawing.config.plane);
++
+ export interface DrawingPdfContext {
+   drawing: Drawing2D;
+   placementDrawing?: Pick<Drawing2D, 'bounds' | 'geometryBounds'> | null;
+@@ -134,7 +142,7 @@ export async function createDrawingPdfArtifact(
+   if (sheetEnabled && activeSheet) {
+     const sheet = generateSheetSVG();
+     if (!sheet) throw new Error('No completed native sheet is available.');
+-    const { widthMm, heightMm } = activeSheet.paper;
++    const { width: widthMm, height: heightMm } = chSvgPaperSize(sheet.svg); // the height labels may have grown the paper
      return recordActivity({ kind: 'export', title: 'activityTray.job.export', panel: 'drawing',
-       subject: `section-${sectionPlane.axis}-${sectionPlane.position} · PDF` }, async () => {
-       try {
+       subject: `${activeSheet.name} · PDF` }, async () => {
          const { jsPDF } = await import('jspdf');
--        const { widthMm, heightMm } = layout.page;
-+        let { widthMm, heightMm } = layout.page;
-+        let mapPoint = baseMapPoint;
-+        let cutPolygons = baseCutPolygons;
-+        if (heightAnnotations.length > 0) {
-+          const measure = new jsPDF({ unit: 'mm' });
-+          measure.setFontSize(7);
-+          const bounds = { minX: Infinity, minY: Infinity, maxX: -Infinity, maxY: -Infinity };
-+          for (const annotation of heightAnnotations) {
-+            const point = baseMapPoint(annotation.position.x, annotation.position.y);
-+            const { w, h } = measure.getTextDimensions(annotation.text);
-+            bounds.minX = Math.min(bounds.minX, point.x);
-+            bounds.minY = Math.min(bounds.minY, point.y - h);
-+            bounds.maxX = Math.max(bounds.maxX, point.x + w);
-+            bounds.maxY = Math.max(bounds.maxY, point.y + h * 0.3);
-+          }
-+          const paper = chPdfAnnotationPaper(widthMm, heightMm, bounds);
-+          widthMm = paper.width;
-+          heightMm = paper.height;
-+          mapPoint = (x, y) => {
-+            const point = baseMapPoint(x, y);
-+            return { x: point.x + paper.offsetX, y: point.y + paper.offsetY };
-+          };
-+          // Translate the captured page geometry without re-reading live
-+          // style or model data after loading the PDF writer.
-+          if (paper.offsetX || paper.offsetY) {
-+            cutPolygons = baseCutPolygons.map((entry) => ({
-+              ...entry,
-+              rings: entry.rings.map((ring) => ring.map((point) => ({
-+                x: point.x + paper.offsetX, y: point.y + paper.offsetY,
-+              }))),
-+            }));
-+          }
-+        }
-         const doc = new jsPDF({
-           unit: 'mm',
-           format: [widthMm, heightMm],
+@@ -147,6 +155,7 @@ export async function createDrawingPdfArtifact(
            orientation: widthMm >= heightMm ? 'landscape' : 'portrait',
          });
+         let doc = newSheetDoc();
 +        if (heightAnnotations.length > 0) assertPdfPageSize(doc, widthMm, heightMm);
+         // Vector first: every line, polygon and label of the sheet SVG is
+         // drawn as PDF operators and real text, at print-mm widths.
+         // `fit` stays null unless the raster fallback below ran.
+@@ -224,13 +233,13 @@ export async function createDrawingPdfArtifact(
+   const pdfBounds = boundsWithLevelMarkers(boundsWithDimensions(pdfDrawing.geometryBounds ?? pdfDrawing.bounds, dimensionSnapshot), pdfLevelMarkers, effectiveScale);
+   try { layout = computePdfSectionLayout(pdfBounds, currentAxis, effectiveScale, 10); }
+   catch (err) { throw new InvalidPdfScaleError(err instanceof Error ? err.message : String(err)); }
+-  const mapPoint = makeSectionMapPoint(currentAxis, layout);
++  const baseMapPoint = makeSectionMapPoint(currentAxis, layout);
  
-         const raster = await rasterizeReferenceLayer(referenceSnapshot, widthMm, heightMm, mapPoint);
-         if (raster) doc.addImage(raster, 'PNG', 0, 0, widthMm, heightMm);
-@@ -985,11 +1030,13 @@ export function createDrawingExport({
-         doc.setLineDashPattern([], 0);
-         drawElementTagsPdf(doc, tagSnapshot, mapPoint);
-         drawDimensionsPdf(doc, dimensionSnapshot, mapPoint);
--        doc.setFontSize(7);
--        doc.setTextColor('#174a68');
--        for (const annotation of heightAnnotations) {
--          const point = mapPoint(annotation.position.x, annotation.position.y);
--          if (isPagePoint(point)) doc.text(annotation.text, point.x, point.y);
-+        if (heightAnnotations.length > 0) {
-+          doc.setFontSize(7);
-+          doc.setTextColor('#174a68');
-+          for (const annotation of heightAnnotations) {
-+            const point = mapPoint(annotation.position.x, annotation.position.y);
-+            if (isPagePoint(point)) doc.text(annotation.text, point.x, point.y);
-+          }
-         }
-         // v1 has no title block, so this filename is the SOLE record of the
-         // sheet's scale — round-tripping through Math.round() here would
+   // Prepared before the reference snapshot is taken, so a throw here cannot
+   // strand it.
+   const shown = withoutSymbolizedBodies(drawing); // door swings stand in for their bodies (#12672)
+   const pdfStyleContext = cutPolygonStyleContext();
+-  const cutPolygons = prepareCutPolygonsPdf(shown.cutPolygons, pdfStyleContext, mapPoint);
++  const baseCutPolygons = prepareCutPolygonsPdf(shown.cutPolygons, pdfStyleContext, baseMapPoint);
+   const pdfSymbolStyle = snapshotPlanSymbolStyles(drawing, planSymbolStyleFor(pdfStyleContext));
+   const referenceSnapshot = snapshotDrawingReferences(useViewerStore.getState(), drawing.config.plane);
+   // Own mapped vectors at click time; model/reference edits during async export
+@@ -241,12 +250,45 @@ export async function createDrawingPdfArtifact(
+     subject: `section-${sectionPlane.axis}-${sectionPlane.position} · PDF` }, async () => {
+     try {
+       const { jsPDF } = await import('jspdf');
+-      const { widthMm, heightMm } = layout.page;
++      let { widthMm, heightMm } = layout.page;
++      let mapPoint = baseMapPoint;
++      let cutPolygons = baseCutPolygons;
++      if (heightAnnotations.length > 0) {
++        const measure = new jsPDF({ unit: 'mm' });
++        measure.setFontSize(7);
++        const bounds = { minX: Infinity, minY: Infinity, maxX: -Infinity, maxY: -Infinity };
++        for (const annotation of heightAnnotations) {
++          const point = baseMapPoint(annotation.position.x, annotation.position.y);
++          const { w, h } = measure.getTextDimensions(annotation.text);
++          bounds.minX = Math.min(bounds.minX, point.x);
++          bounds.minY = Math.min(bounds.minY, point.y - h);
++          bounds.maxX = Math.max(bounds.maxX, point.x + w);
++          bounds.maxY = Math.max(bounds.maxY, point.y + h * 0.3);
++        }
++        const paper = chPdfAnnotationPaper(widthMm, heightMm, bounds);
++        widthMm = paper.width;
++        heightMm = paper.height;
++        mapPoint = (x, y) => {
++          const point = baseMapPoint(x, y);
++          return { x: point.x + paper.offsetX, y: point.y + paper.offsetY };
++        };
++        // Translate the captured page geometry without re-reading live
++        // style or model data after loading the PDF writer.
++        if (paper.offsetX || paper.offsetY) {
++          cutPolygons = baseCutPolygons.map((entry) => ({
++            ...entry,
++            rings: entry.rings.map((ring) => ring.map((point) => ({
++              x: point.x + paper.offsetX, y: point.y + paper.offsetY,
++            }))),
++          }));
++        }
++      }
+       const doc = new jsPDF({
+         unit: 'mm',
+         format: [widthMm, heightMm],
+         orientation: widthMm >= heightMm ? 'landscape' : 'portrait',
+       });
++      if (heightAnnotations.length > 0) assertPdfPageSize(doc, widthMm, heightMm);
+ 
+       const raster = await rasterizeReferenceLayer(referenceSnapshot, widthMm, heightMm, mapPoint);
+       if (raster) doc.addImage(raster, 'PNG', 0, 0, widthMm, heightMm);
+@@ -301,11 +343,13 @@ export async function createDrawingPdfArtifact(
+       drawLevelMarkersPdf(doc, pdfLevelMarkers, mapPoint);
+       drawElementTagsPdf(doc, tagSnapshot, mapPoint);
+       drawDimensionsPdf(doc, dimensionSnapshot, mapPoint);
+-      doc.setFontSize(7);
+-      doc.setTextColor('#174a68');
+-      for (const annotation of heightAnnotations) {
+-        const point = mapPoint(annotation.position.x, annotation.position.y);
+-        if (isPagePoint(point)) doc.text(annotation.text, point.x, point.y);
++      if (heightAnnotations.length > 0) {
++        doc.setFontSize(7);
++        doc.setTextColor('#174a68');
++        for (const annotation of heightAnnotations) {
++          const point = mapPoint(annotation.position.x, annotation.position.y);
++          if (isPagePoint(point)) doc.text(annotation.text, point.x, point.y);
++        }
+       }
+       // v1 has no title block, so this filename is the SOLE record of the
+       // sheet's scale — round-tripping through Math.round() here would
+diff --git a/apps/viewer/src/hooks/drawingExportSvg.ts b/apps/viewer/src/hooks/drawingExportSvg.ts
+index 5982efcc6778dc33ef8d11c5cc3d9527e0fec437..f9a144b418515dd9038f78140ce81ef266fefb25 100644
+--- a/apps/viewer/src/hooks/drawingExportSvg.ts
++++ b/apps/viewer/src/hooks/drawingExportSvg.ts
+@@ -43,6 +43,7 @@ import { boundsWithDimensions, dimensionsToSvg } from '@/lib/export/dimension-ex
+ import { boundsWithLevelMarkers, levelMarkersToSvg, sheetLevelMarkersSvg } from '@/lib/export/level-marker-export';
+ import type { ExportDimensionGraphics } from '@/hooks/useExportDimensions';
+ import type { UseDrawingExportParams } from './useDrawingExport.js';
++import { chSvgIncludeAnnotationBounds } from '@/lib/ch/qp-serie-export';
+ 
+ export type DrawingSvg = { svg: string; warnings: string[] };
+ 
+@@ -233,7 +234,8 @@ export function generateExportDrawingSvg(ctx: DrawingSvgContext): DrawingSvg {
+     levelMarkersSvg: levelMarkersToSvg(drawing.levelMarkers, flipX, flipY, mmToModel),
+     dims,
+   });
+-  return { svg: `${header}${bodySvg}</svg>`, warnings };
++  const svg = `${header}${bodySvg}</svg>`;
++  return { svg: markups.texts.some((annotation) => annotation.text.trim()) ? chSvgIncludeAnnotationBounds(svg) : svg, warnings };
+ }
+ 
+ // Generate SVG with drawing sheet (frame, title block, scale bar) in paper mm space.
+@@ -307,8 +309,6 @@ export function generateSheetDrawingSvg(ctx: DrawingSvgContext & { activeSheet:
+     titleBlockExtras,
+   );
+ 
+-  return {
+-    svg: `${header}${bodySvg}  </g>\n\n${heightSvg}${frameResult.svgElements}\n${titleBlockResult.svgElements}\n</svg>`,
+-    warnings,
+-  };
++  const svg = `${header}${bodySvg}  </g>\n\n${heightSvg}${frameResult.svgElements}\n${titleBlockResult.svgElements}\n</svg>`;
++  return { svg: heightAnnotations.length > 0 ? chSvgIncludeAnnotationBounds(svg) : svg, warnings };
+ }

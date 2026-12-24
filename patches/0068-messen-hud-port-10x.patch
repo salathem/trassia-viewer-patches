@@ -62,12 +62,12 @@ index 246e9b28411d69deade869fbd42f5996c61d849b..106e839d2198dce70e7b1edd2d75bba6
          {/* Inclination, derived from the same two endpoints (#2199 §4). */}
          <div>{formatInclination(inclination(components))}</div>
 diff --git a/apps/viewer/src/components/viewer/tools/MeasurementVisuals.tsx b/apps/viewer/src/components/viewer/tools/MeasurementVisuals.tsx
-index 1b7c4af63946ba5e74cecc766cdbe23c6bca3326..653450c08077b1c84cb17c4230b762850f59a9a5 100644
+index 661c28e2443e0f207c9e74c9ad601e54444bbb2f..49324e4ad7f09938f1bf4d072c592993e00c6960 100644
 --- a/apps/viewer/src/components/viewer/tools/MeasurementVisuals.tsx
 +++ b/apps/viewer/src/components/viewer/tools/MeasurementVisuals.tsx
 @@ -15,7 +15,9 @@ import type { Measurement, SnapVisualization, ActivePolyline, PolylineMeasuremen
  import type { MeasurementConstraintEdge } from '@/store/types';
- import { SnapType, type SnapTarget } from '@ifc-lite/renderer';
+ import type { SnapTarget } from '@ifc-lite/renderer/core';
  import { formatDistance } from './formatDistance';
 -import { distanceComponents, formatAxisDeltas, formatHorizontalVertical } from './measure-modes/components';
 +import { distanceComponents, formatHorizontalVertical } from './measure-modes/components';
@@ -76,7 +76,7 @@ index 1b7c4af63946ba5e74cecc766cdbe23c6bca3326..653450c08077b1c84cb17c4230b76285
  import { inclination, formatInclination } from './measure-modes/inclination';
  import { polylineOpenLength, polylineBasisLabelKey } from './measure-modes/polyline';
  import { CLOSE_LOOP_SCREEN_RADIUS_PX } from '../measureHandlers';
-@@ -53,10 +55,11 @@ function centroid(points: readonly Point3[]): Point3 {
+@@ -52,10 +54,11 @@ function centroid(points: readonly Point3[]): Point3 {
  }
  
  /** dX/dY/dZ, H/V and inclination under a distance label (#2199 §4). */
@@ -90,7 +90,7 @@ index 1b7c4af63946ba5e74cecc766cdbe23c6bca3326..653450c08077b1c84cb17c4230b76285
        <div>{formatHorizontalVertical(components, unitDisplayOverrides)}</div>
        <div>{formatInclination(inclination(components))}</div>
      </div>
-@@ -125,7 +128,6 @@ export const MeasurementOverlays = React.memo(function MeasurementOverlays({ mea
+@@ -99,7 +102,6 @@ export const MeasurementOverlays = React.memo(function MeasurementOverlays({ mea
      <>
        {/* Completed measurements */}
        {measurements.map((m) => {
@@ -98,7 +98,7 @@ index 1b7c4af63946ba5e74cecc766cdbe23c6bca3326..653450c08077b1c84cb17c4230b76285
          return (
          <div key={m.id} className="pointer-events-none">
            {/* Line connecting start and end */}
-@@ -167,7 +169,7 @@ export const MeasurementOverlays = React.memo(function MeasurementOverlays({ mea
+@@ -141,7 +143,7 @@ export const MeasurementOverlays = React.memo(function MeasurementOverlays({ mea
            <WorldLabel worldPoint={midpoint(m.start, m.end)} offset={LABEL_OFFSET} className={LABEL_CLASS}>
              <div className="font-medium">{formatDistance(m.distance, unitDisplayOverrides)}</div>
              {/* Axis breakdown, derived on render (see measure-modes/components). */}
@@ -107,7 +107,7 @@ index 1b7c4af63946ba5e74cecc766cdbe23c6bca3326..653450c08077b1c84cb17c4230b76285
            </WorldLabel>
          </div>
          );
-@@ -301,7 +303,7 @@ export const MeasurementOverlays = React.memo(function MeasurementOverlays({ mea
+@@ -275,7 +277,7 @@ export const MeasurementOverlays = React.memo(function MeasurementOverlays({ mea
                wants dX/dY/dZ, so the live readout must not be the poorer one. */}
            <WorldLabel worldPoint={midpoint(activeMeasurement.start, activeMeasurement.current)} active offset={LABEL_OFFSET} className={LABEL_CLASS}>
              <div className="font-medium">{formatDistance(activeMeasurement.distance, unitDisplayOverrides)}</div>

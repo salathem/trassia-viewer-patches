@@ -1,26 +1,32 @@
-diff --git a/apps/viewer/src/components/viewer/Viewport.tsx b/apps/viewer/src/components/viewer/Viewport.tsx
-index 0a8825b4455fb5248ff0c452b3215cb72f38878d..de5870c5036e36d8341b9a68120f9259479b1b02 100644
---- a/apps/viewer/src/components/viewer/Viewport.tsx
-+++ b/apps/viewer/src/components/viewer/Viewport.tsx
-@@ -81,6 +81,8 @@ import { useCentrelineRendererOverlay } from '../../hooks/useCentrelineRendererO
- import { selectPickedGlobalId, toggleGlobalIdInSelection } from './viewport-selection.js';
- import { useDxfRendererOverlay } from './dxf-lines-3d-upload.js';
- import { useViewportSymbolicUploads } from './useViewportSymbolicUploads.js';
+diff --git a/apps/viewer/src/components/viewer/DxfUnderlay3DActive.tsx b/apps/viewer/src/components/viewer/DxfUnderlay3DActive.tsx
+index 2d4237f91208e237600899ab8bf85f2cafedd8ab..25c49cb61a36c2575e8247d9f97a6860bab41fad 100644
+--- a/apps/viewer/src/components/viewer/DxfUnderlay3DActive.tsx
++++ b/apps/viewer/src/components/viewer/DxfUnderlay3DActive.tsx
+@@ -2,11 +2,13 @@
+  * License, v. 2.0. If a copy of the MPL was not distributed with this
+  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
+ 
+-import type { RefObject } from 'react';
++import { useMemo, type RefObject } from 'react';
+ import type { CoordinateInfo } from '@ifc-lite/geometry';
+ import type { Renderer } from '@ifc-lite/renderer/core';
+ import { useDxfUnderlays3DLines } from '@/hooks/useDxfUnderlay';
+ import { useDxfRendererOverlay } from './dxf-lines-3d-upload';
 +// Trassia overlay (not upstream) — Paket V-DRAPE, siehe hooks/useChDrapeLines.ts.
 +import { chDrapeMergeLines, useChDrapeLines } from '@/hooks/useChDrapeLines';
- import { subscribeViewportHealth } from './device-loss-report.js';
- import { useAuthoringOverlay } from './useAuthoringOverlay.js';
- import { useClashRendererOverlays } from './useClashRendererOverlays';
-@@ -1200,7 +1202,20 @@ export function Viewport({
-   // a load-time choice — see DxfUnderlayPanel.tsx), independent of the 2D
-   // drawing panel's underlay. Only line paths are lifted to 3D; fills/text
-   // are not (see dxfUnderlayToWorldLines3D's doc).
+ 
+ export interface DxfUnderlay3DActiveProps {
+   rendererRef: RefObject<Renderer | null>;
+@@ -16,7 +18,20 @@ export interface DxfUnderlay3DActiveProps {
+ }
+ 
+ export function DxfUnderlay3DActive({ rendererRef, coordinateInfo, isInitialized, recoveryEpoch }: DxfUnderlay3DActiveProps): null {
 -  const dxfLines3D = useDxfUnderlays3DLines(coordinateInfo);
 +  const dxfLines3DUpstream = useDxfUnderlays3DLines(coordinateInfo);
 +  // Trassia (Paket V-DRAPE): 2D-Daten, die auf der Gelaendeoberflaeche liegen.
 +  // Sie teilen sich diesen GPU-Puffer mit den DXF-Unterlagen des Upstreams —
-+  // wer ihn allein beschriebe, loeschte die Linien des anderen. Der Haken
-+  // meldet ausserdem den Szenenwechsel, weil er hier immer haengt.
++  // wer ihn allein beschriebe, loeschte die Linien des anderen. Den Szenenwechsel
++  // meldet der stets eingehaengte `DxfUnderlay3DHost`.
 +  // `useMemo` ist nicht Kosmetik: liegen BEIDE Quellen an, legt das
 +  // Zusammenfuegen einen neuen Puffer an — ohne die Merkung waere das je
 +  // Renderdurchlauf eine neue Identitaet und der Effekt unten wuerde bei jedem
@@ -30,30 +36,58 @@ index 0a8825b4455fb5248ff0c452b3215cb72f38878d..de5870c5036e36d8341b9a68120f9259
 +    () => chDrapeMergeLines(dxfLines3DUpstream, chDrape.positions),
 +    [dxfLines3DUpstream, chDrape.positions],
 +  );
-   useDxfRendererOverlay(rendererRef, dxfLines3D, isInitialized, gpuRecoveryEpoch);
-   useLandXmlRendererOverlay(rendererRef, isInitialized, gpuRecoveryEpoch);
-   useCentrelineRendererOverlay(rendererRef, isInitialized, gpuRecoveryEpoch);
-diff --git a/apps/viewer/src/components/viewer/ViewportContainer.tsx b/apps/viewer/src/components/viewer/ViewportContainer.tsx
-index 339421164a4ae134a2d352ed0e49c0f64243fefd..4a01a21cfb4488e7a29bbae8e894c605fb68919b 100644
---- a/apps/viewer/src/components/viewer/ViewportContainer.tsx
-+++ b/apps/viewer/src/components/viewer/ViewportContainer.tsx
-@@ -68,6 +68,7 @@ import { recordDownloadedSourceFile } from '@/lib/sources/persistence';
- import { sanitizeFilename } from '@/lib/export/download';
- import { enqueueSourceLoad } from '@/lib/sources/loadQueue';
- import { toast, Toaster } from '@/components/ui/toast';
-+import { chDrapeTakeDroppedFiles, chDrapeUnderlayCandidates } from '@/lib/ch/drape-ingest';
+   useDxfRendererOverlay(rendererRef, dxfLines3D, isInitialized, recoveryEpoch);
+   return null;
+ }
+diff --git a/apps/viewer/src/components/viewer/ViewportRendererLazyHosts.tsx b/apps/viewer/src/components/viewer/ViewportRendererLazyHosts.tsx
+index 67f5e67d95a17f6d60781d30f34d61f3732f86d5..18813359c858b46e1a9774b8e81618a3d7301c70 100644
+--- a/apps/viewer/src/components/viewer/ViewportRendererLazyHosts.tsx
++++ b/apps/viewer/src/components/viewer/ViewportRendererLazyHosts.tsx
+@@ -10,6 +10,9 @@ import { lazyChunk } from '@/lib/lazy-chunk';
+ import { useAnalysisHost } from '@/lib/solar-analysis/host';
+ import { useLatch } from '@/lib/use-latch';
+ import { useViewerStore } from '@/store';
++// Trassia overlay (not upstream) — Paket V-DRAPE.
++import { useChQpSceneReset } from '@/hooks/useChQpSceneReset';
++import { useChDrape } from '@/lib/ch/drape-store';
+ import type { CentrelineOverlayActive as CentrelineActive } from './CentrelineOverlayActive';
+ import type { DxfUnderlay3DActive as Dxf3DActive } from './DxfUnderlay3DActive';
+ import type { SolarStudyActive as SolarActive } from './SolarStudyActive';
+@@ -31,7 +34,12 @@ export function CentrelineOverlayHost(props: ComponentProps<typeof CentrelineAct
+   return activated ? <Suspense fallback={null}><CentrelineOverlayActive {...props} /></Suspense> : null;
+ }
+ export function DxfUnderlay3DHost(props: ComponentProps<typeof Dxf3DActive>) {
+-  const activated = useLatch(useViewerStore((s) => s.dxfUnderlays.length > 0));
++  // Trassia (Paket V-DRAPE): Gelaendelinien laufen durch denselben GPU-Puffer und
++  // muessen den Baustein auch ohne DXF-Unterlage laden. Der Szenenwechsel wird
++  // hier gemeldet, weil nur dieser Teil immer eingehaengt ist (Befund V-10).
++  useChQpSceneReset();
++  const chDrapeLayers = useChDrape().layers.length;
++  const activated = useLatch(useViewerStore((s) => s.dxfUnderlays.length > 0) || chDrapeLayers > 0);
+   return activated ? <Suspense fallback={null}><DxfUnderlay3DActive {...props} /></Suspense> : null;
+ }
+ export function SolarStudyHost(props: ComponentProps<typeof SolarActive>) {
+diff --git a/apps/viewer/src/components/viewer/useViewportFileIngestion.ts b/apps/viewer/src/components/viewer/useViewportFileIngestion.ts
+index 1c284bf3c2b0501df48009da1da46df9718eddf0..b3230194e204cec46ed1da1b527e0037098fab19 100644
+--- a/apps/viewer/src/components/viewer/useViewportFileIngestion.ts
++++ b/apps/viewer/src/components/viewer/useViewportFileIngestion.ts
+@@ -30,6 +30,7 @@ import { enqueueSourceLoad } from '@/lib/sources/loadQueue';
  import { refuseWhileWorkflowBusy } from '@/lib/flow/workflow-busy-refusal';
+ import { markLoadIntent } from '@/lib/load-intent';
+ import { toast } from '@/components/ui/toast';
++import { chDrapeTakeDroppedFiles, chDrapeUnderlayCandidates } from '@/lib/ch/drape-ingest';
+ import { useWindowFileDrop } from './useWindowFileDrop';
  import { reloadActiveModelInPlace } from './reloadActiveModel';
- import { reportFileOpenRejected } from '@/hooks/ingest/fileOpenRejected';
-@@ -461,7 +462,10 @@ function ViewportContainerLive() {
+ 
+@@ -175,7 +176,10 @@ export function useViewportFileIngestion(
      const attempt = () => {
        if (!guardWebGpu(attempt, { replay: 'free' })) return;
        const { dxfFiles, modelFiles: allDropped } = splitDxfFiles(droppedFiles);
--      if (dxfFiles.length > 0) void ingestDxfFiles(dxfFiles);
+-      if (dxfFiles.length > 0) ingestDxfFilesLazily(dxfFiles);
 +      void chDrapeTakeDroppedFiles(droppedFiles).then((forUnderlay) => {
 +        const candidates = chDrapeUnderlayCandidates(dxfFiles.filter(f => forUnderlay.includes(f)));
-+        if (candidates.length > 0) void ingestDxfFiles(candidates);
++        if (candidates.length > 0) ingestDxfFilesLazily(candidates);
 +      });
        if (allDropped.length === 0) return;
  
-       // Keep glTF sidecars beside the document until they are packed into GLB.
+       const supportedFiles = allDropped.filter(file => isSupportedModelFile(file) || isModelSidecarFile(file));

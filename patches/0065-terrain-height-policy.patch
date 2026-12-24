@@ -1,5 +1,5 @@
 diff --git a/apps/viewer/src/components/viewer/cesium/useCesiumBridge.ts b/apps/viewer/src/components/viewer/cesium/useCesiumBridge.ts
-index a95fce9e4626ad3f0fe2b91d23a9b3284e666e56..f21bfeed8d9ec48b11e22dc852d1aa6c7bb32f41 100644
+index 48b9db9cc440d554b45cfd47520f6788eaf44dbd..024b58cf593f584c5b6915e8cc81cd5e8180b4cd 100644
 --- a/apps/viewer/src/components/viewer/cesium/useCesiumBridge.ts
 +++ b/apps/viewer/src/components/viewer/cesium/useCesiumBridge.ts
 @@ -19,12 +19,13 @@
@@ -58,7 +58,7 @@ index a95fce9e4626ad3f0fe2b91d23a9b3284e666e56..f21bfeed8d9ec48b11e22dc852d1aa6c
  
        const cameraConversion = cameraMapConversion ?? mapConversion;
        const usesSeparateCameraBridge = cameraConversion !== mapConversion;
-@@ -131,48 +145,54 @@ export function useCesiumBridge({
+@@ -131,7 +145,7 @@ export function useCesiumBridge({
          cameraConversion, projectedCRS, coordinateInfo, lengthUnitScale,
          undefined, heightsAreEllipsoidal, globePlacement,
        );
@@ -67,6 +67,7 @@ index a95fce9e4626ad3f0fe2b91d23a9b3284e666e56..f21bfeed8d9ec48b11e22dc852d1aa6c
        if (!cameraTentative) {
          bridgeRef.current = null;
          cameraBridgeRef.current = null;
+@@ -139,42 +153,48 @@ export function useCesiumBridge({
          return;
        }
  
@@ -104,6 +105,7 @@ index a95fce9e4626ad3f0fe2b91d23a9b3284e666e56..f21bfeed8d9ec48b11e22dc852d1aa6c
 +      if (isCancelled()) return;
        if (!modelTentative) {
          bridgeRef.current = null;
+         setGlobePlacementStatus(null);
          return;
        }
 +      const swissFrame = chSwisstopoSr(projectedCRS.name) !== null;
@@ -139,7 +141,7 @@ index a95fce9e4626ad3f0fe2b91d23a9b3284e666e56..f21bfeed8d9ec48b11e22dc852d1aa6c
        // Placement is purely IFC-authored — no terrain/storey clamp. The
        // tentative bridges already carry the model's authored altitude
        // (IfcMapConversion.OrthogonalHeight + geometry origin), so they ARE
-@@ -198,7 +218,7 @@ export function useCesiumBridge({
+@@ -200,7 +220,7 @@ export function useCesiumBridge({
              coordinateInfo,
              projectedCRS,
              ifcOriginHeight: cameraTentative.modelOrigin.height,
@@ -148,7 +150,7 @@ index a95fce9e4626ad3f0fe2b91d23a9b3284e666e56..f21bfeed8d9ec48b11e22dc852d1aa6c
              storeyElevations,
              viewerUpScale: cameraTentative.viewerUpScale,
            })
-@@ -224,29 +244,17 @@ export function useCesiumBridge({
+@@ -226,29 +246,17 @@ export function useCesiumBridge({
          // Siehe `lib/ch/kontext/hoehenbezug.ts`.
          const appliedGeoidN = shouldApplyGeoidUndulation(heightsAreEllipsoidal)
            ? chCesiumGeoidAnteil(
@@ -182,7 +184,7 @@ index a95fce9e4626ad3f0fe2b91d23a9b3284e666e56..f21bfeed8d9ec48b11e22dc852d1aa6c
  
        // World-camera stability: when this rebuild changes the placement
        // altitude (surface floor or OrthogonalHeight edited), shift the IFC
-@@ -306,6 +314,7 @@ export function useCesiumBridge({
+@@ -308,6 +316,7 @@ export function useCesiumBridge({
      coordinateInfo,
      lengthUnitScale,
      terrainEnabled,
@@ -190,115 +192,11 @@ index a95fce9e4626ad3f0fe2b91d23a9b3284e666e56..f21bfeed8d9ec48b11e22dc852d1aa6c
      heightsAreEllipsoidal,
      dataSource,
      storeyElevations,
-diff --git a/apps/viewer/src/components/viewer/properties/GeoreferencingPanel.a11y.test.tsx b/apps/viewer/src/components/viewer/properties/GeoreferencingPanel.a11y.test.tsx
-index 52db6d4bfe2cef556d75c2f04171be4fa37d38b8..dceba3677ba6f577dec7b178185612abf9adac57 100644
---- a/apps/viewer/src/components/viewer/properties/GeoreferencingPanel.a11y.test.tsx
-+++ b/apps/viewer/src/components/viewer/properties/GeoreferencingPanel.a11y.test.tsx
-@@ -19,10 +19,11 @@
-  *   one interactive element inside another.
-  */
- import '@/test/setup-dom.js';
--import { afterEach, before, describe, it } from 'node:test';
-+import { afterEach, before, beforeEach, describe, it } from 'node:test';
- import assert from 'node:assert/strict';
- import { cleanup, render, click } from '@/test/render.js';
- import { useViewerStore } from '@/store';
-+import { fixtureModel, fixtureModels } from '@/test/store-fixture';
- import type { MapConversion, ProjectedCRS } from '@ifc-lite/parser';
- import { GeoreferencingPanel } from './GeoreferencingPanel.js';
- 
-@@ -34,6 +35,10 @@ before(() => {
-   initialState = useViewerStore.getState();
- });
- 
-+beforeEach(() => {
-+  useViewerStore.setState({ ...fixtureModels(fixtureModel('A')), editEnabled: true, collabRole: null });
-+});
-+
- afterEach(() => {
-   cleanup();
-   useViewerStore.setState(initialState, true);
 diff --git a/apps/viewer/src/components/viewer/properties/GeoreferencingPanel.tsx b/apps/viewer/src/components/viewer/properties/GeoreferencingPanel.tsx
-index 679566719a3efe2085040d5ee5085c65904a7a4a..44af7100ffc8af2a4334d1c61168f0219e1689e4 100644
+index 784552d4d35e27502c2249abca3e6c0b0fa88478..db5d525665ffcf08bef3f2931d60b738da986415 100644
 --- a/apps/viewer/src/components/viewer/properties/GeoreferencingPanel.tsx
 +++ b/apps/viewer/src/components/viewer/properties/GeoreferencingPanel.tsx
-@@ -13,11 +13,13 @@
- import { newMutationBatchId } from '@/store/slices/mutation-batch-tags';
- import { useState, useCallback, useMemo } from 'react';
- import { Globe, MapPin, Search, ChevronRight, AlertTriangle, Info } from 'lucide-react';
-+import { toast } from '@/components/ui/toast';
- import { Button } from '@/components/ui/button';
- import { TEXT_LINK_CLASS } from '@/components/ui/text-link';
- import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
- import { computeAngleToGridNorth, type GeoreferenceInfo, type MapConversion, type ProjectedCRS } from '@ifc-lite/parser';
- import { useViewerStore } from '@/store';
-+import { mutationPermission, mutationDenialKey } from '@/store/mutation-permission';
- import { posthog } from '@/lib/analytics';
- import type { CoordinateInfo, GeometryResult } from '@ifc-lite/geometry';
- import { EpsgLookupDialog, type EpsgResult } from './EpsgLookupDialog';
-@@ -71,6 +73,10 @@ export interface GeoreferencingPanelProps {
- 
- export function GeoreferencingPanel({ georef, modelId, enableEditing, schemaVersion, coordinateInfo, geometryResult, lengthUnitScale, storeyElevations }: GeoreferencingPanelProps) {
-   const { t, locale } = useTranslation();
-+  const mutationDenied = useViewerStore((s) => {
-+    const permission = mutationPermission(s, modelId);
-+    return permission.allowed ? null : permission.reason;
-+  });
-   const georefMutations = useViewerStore(s => s.georefMutations);
-   const setGeorefField = useViewerStore(s => s.setGeorefField);
-   const setGeorefFields = useViewerStore(s => s.setGeorefFields);
-@@ -188,13 +194,15 @@ export function GeoreferencingPanel({ georef, modelId, enableEditing, schemaVers
- 
-   const handleSave = useCallback((entity: 'projectedCRS' | 'mapConversion', field: string, value: string | number) => {
-     if (!modelId || !setGeorefField) return;
-+    const permission = mutationPermission(useViewerStore.getState(), modelId);
-+    if (!permission.allowed) { toast.error(t(mutationDenialKey(permission.reason))); return; }
-     const oldValue = entity === 'projectedCRS'
-       ? mergedCRS?.[field as keyof ProjectedCRS]
-       : mergedConversion?.[field as keyof MapConversion];
-     setGeorefField(modelId, entity, field, value, oldValue as string | number | undefined);
-     posthog.capture('georeference_set', { method: 'crs_field', entity, field });
-     requestAlignmentReload();
--  }, [modelId, setGeorefField, mergedCRS, mergedConversion, requestAlignmentReload]);
-+  }, [modelId, setGeorefField, t, mergedCRS, mergedConversion, requestAlignmentReload]);
- 
-   // Handle angle edit: compute and set both XAxisAbscissa and XAxisOrdinate
-   const handleAngleChange = useCallback((abscissa: number, ordinate: number) => {
-@@ -284,11 +292,23 @@ export function GeoreferencingPanel({ georef, modelId, enableEditing, schemaVers
-   }, [modelId, setGeorefFields, mergedCRS, mergedConversion, mutations, initializeMapConversionDefaults, requestAlignmentReload]);
- 
-   const hasData = mergedCRS || mergedConversion;
--  const editable = enableEditing && !!modelId && canUseStandardGeoreferencing && !isReadOnlyCoordinateOperation(georef);
-+  const editable = enableEditing && !!modelId && canUseStandardGeoreferencing && !isReadOnlyCoordinateOperation(georef) && mutationDenied === null;
-+  const mutationNotice = enableEditing && modelId && mutationDenied && (
-+    <div className="px-3 py-2 text-xs text-muted-foreground">
-+      {mutationDenied === 'edit-mode' ? (
-+        <button type="button" className="min-h-8 underline underline-offset-2" onClick={() => useViewerStore.getState().toggleEditEnabled()}>
-+          Bearbeitungsmodus einschalten
-+        </button>
-+      ) : <output>{t(mutationDenialKey(mutationDenied))}</output>}
-+    </div>
-+  );
- 
-   // No georeferencing: the add row (or why it cannot be added) and the sections that need it (#10603).
-   if (!hasData && !georef?.hasGeoreference) {
--    return <GeorefEmptyState georef={georef} modelId={modelId} editable={editable === true} schemaNotice={!canUseStandardGeoreferencing} onEpsgSelect={handleEpsgSelect} />;
-+    return <>
-+      {mutationNotice}
-+      <GeorefEmptyState georef={georef} modelId={modelId} editable={editable === true} schemaNotice={!canUseStandardGeoreferencing} onEpsgSelect={handleEpsgSelect} />
-+    </>;
-   }
- 
-   return (
-@@ -314,6 +334,7 @@ export function GeoreferencingPanel({ georef, modelId, enableEditing, schemaVers
-         </div>
-       )}
-       <GeorefReadOnlyNotices georef={georef} schemaNotice={!canUseStandardGeoreferencing && !mergedCRS && !mergedConversion} />
-+      {mutationNotice}
-       {/* Federation alignment badge + anchor / re-align controls; hidden for one model (alignment is a federation concept). */}
-       {modelId && models.size > 1 && <FederationAlignmentControls modelId={modelId} />}
-       {/* CRS summary — always visible */}
-@@ -484,6 +505,7 @@ export function GeoreferencingPanel({ georef, modelId, enableEditing, schemaVers
+@@ -377,6 +377,7 @@ export function GeoreferencingPanel({ georef, modelId, enableEditing, schemaVers
        {/* World-view settings — only when the Cesium overlay is active */}
        {cesiumEnabled && isActiveCesiumModel && mergedConversion && (
          <WorldViewSettings
@@ -307,7 +205,7 @@ index 679566719a3efe2085040d5ee5085c65904a7a4a..44af7100ffc8af2a4334d1c61168f021
          />
        )}
 diff --git a/apps/viewer/src/components/viewer/properties/georef-terrain-height-button.tsx b/apps/viewer/src/components/viewer/properties/georef-terrain-height-button.tsx
-index 7cd1c50e1861cf2aab4b308283851b9ab33f8a3b..b95bb93394d54e0cddfa58d78fe23c91ce13f48e 100644
+index e855a1d88a1b8ec9a71a13ddc3ddf7391f83101d..bbff7f5bfe9a5c09bf6f54aad006f65ff5081197 100644
 --- a/apps/viewer/src/components/viewer/properties/georef-terrain-height-button.tsx
 +++ b/apps/viewer/src/components/viewer/properties/georef-terrain-height-button.tsx
 @@ -2,6 +2,7 @@
@@ -316,9 +214,9 @@ index 7cd1c50e1861cf2aab4b308283851b9ab33f8a3b..b95bb93394d54e0cddfa58d78fe23c91
  
 +import { CH_AUTOMATIC_TERRAIN_HEIGHT } from '@/lib/ch/kontext/terrain-policy';
  import { Mountain } from 'lucide-react';
+ import { PlainButton } from '@/components/ui/plain-button';
  import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
- import { TEXT_LINK_CLASS } from '@/components/ui/text-link';
-@@ -24,7 +25,7 @@ export function TerrainHeightButton({ modelId, editable, onApply }: {
+@@ -25,7 +26,7 @@ export function TerrainHeightButton({ modelId, editable, onApply }: {
    const sourceModelId = useViewerStore(s => s.cesiumSourceModelId);
  
    // Only the active Cesium model, once the geoid-corrected snap target is ready (#1456).
@@ -327,8 +225,8 @@ index 7cd1c50e1861cf2aab4b308283851b9ab33f8a3b..b95bb93394d54e0cddfa58d78fe23c91
  
    return (
      <Tooltip>
-@@ -32,7 +33,10 @@ export function TerrainHeightButton({ modelId, editable, onApply }: {
-         <button
+@@ -33,7 +34,10 @@ export function TerrainHeightButton({ modelId, editable, onApply }: {
+         <PlainButton
            onClick={(e) => {
              e.stopPropagation();
 -            onApply(terrainSaveHeight);
@@ -340,10 +238,10 @@ index 7cd1c50e1861cf2aab4b308283851b9ab33f8a3b..b95bb93394d54e0cddfa58d78fe23c91
            className={`mt-0.5 flex items-center gap-0.5 text-2xs ${TEXT_LINK_CLASS}`}
          >
 diff --git a/apps/viewer/src/components/viewer/properties/world-view-settings.tsx b/apps/viewer/src/components/viewer/properties/world-view-settings.tsx
-index e6ab903b88c29726ab1256894d9e0efbdf0e94ba..574075a452612de1b96b1d38de65f2bf9ab34c45 100644
+index 8380408bc031306da6e7d1f57ba94a0e05c15ff6..3f109f58ff4de7e7ff8116556e5f279f4cea86ab 100644
 --- a/apps/viewer/src/components/viewer/properties/world-view-settings.tsx
 +++ b/apps/viewer/src/components/viewer/properties/world-view-settings.tsx
-@@ -16,10 +16,12 @@ import { TEXT_LINK_CLASS } from '@/components/ui/text-link';
+@@ -17,10 +17,12 @@ import { TEXT_LINK_CLASS } from '@/components/ui/text-link';
  import { useViewerStore } from '@/store';
  import { useTranslation } from '@/i18n';
  import { formatLocaleNumber } from '@/i18n/intlFormat';
@@ -357,7 +255,7 @@ index e6ab903b88c29726ab1256894d9e0efbdf0e94ba..574075a452612de1b96b1d38de65f2bf
    /** Snap OrthogonalHeight to the sampled terrain; omitted when the georeference is not editable. */
    onSetOrthogonalHeight?: (terrainSaveHeight: number) => void;
  }) {
-@@ -39,7 +41,7 @@ export function WorldViewSettings({ onSetOrthogonalHeight }: {
+@@ -40,7 +42,7 @@ export function WorldViewSettings({ onSetOrthogonalHeight }: {
        <div className="flex items-center gap-2">
          <Mountain className="h-3 w-3 text-muted-foreground shrink-0" />
          <span className="text-xs text-muted-foreground flex-1">{t('properties.georef.visibleSurfaceHeight')}</span>
@@ -366,7 +264,7 @@ index e6ab903b88c29726ab1256894d9e0efbdf0e94ba..574075a452612de1b96b1d38de65f2bf
            <span className="text-xs font-mono text-foreground" title={cesiumTerrainSource ?? undefined}>
              {t('properties.georef.heightMeters', { value: terrainHeight })}
            </span>
-@@ -47,15 +49,20 @@ export function WorldViewSettings({ onSetOrthogonalHeight }: {
+@@ -48,15 +50,20 @@ export function WorldViewSettings({ onSetOrthogonalHeight }: {
            <span className="text-xs font-mono text-muted-foreground">{t('properties.georef.queryingEllipsis')}</span>
          )}
        </div>
@@ -379,7 +277,7 @@ index e6ab903b88c29726ab1256894d9e0efbdf0e94ba..574075a452612de1b96b1d38de65f2bf
 -      {terrainHeight !== null && cesiumTerrainSaveHeight !== null && onSetOrthogonalHeight && (
 +      {CH_AUTOMATIC_TERRAIN_HEIGHT && terrainHeight !== null && cesiumTerrainSaveHeight !== null && onSetOrthogonalHeight && (
          <div className="flex items-center gap-1 ml-5">
-           <button
+           <PlainButton
 -            onClick={() => onSetOrthogonalHeight(cesiumTerrainSaveHeight)}
 +            onClick={() => {
 +              const current = useViewerStore.getState();
@@ -390,19 +288,21 @@ index e6ab903b88c29726ab1256894d9e0efbdf0e94ba..574075a452612de1b96b1d38de65f2bf
              className={`flex items-center gap-0.5 text-xs ${TEXT_LINK_CLASS}`}
            >
              <Mountain className="h-2.5 w-2.5" />
-diff --git a/apps/viewer/src/lib/geo/cesium-bridge.ts b/apps/viewer/src/lib/geo/cesium-bridge.ts
-index a434eeed52f4b787dabebe7bd14dc3e649687739..a7f794684faddd4cd4814c77a16380261d5b4e8c 100644
---- a/apps/viewer/src/lib/geo/cesium-bridge.ts
-+++ b/apps/viewer/src/lib/geo/cesium-bridge.ts
-@@ -43,6 +43,7 @@ import { shouldApplyGeoidUndulation } from './cesium-placement';
- import { egm96Undulation } from '@ifc-lite/geo';
- // Trassia (V-WELT-FIX-2): in dieser Szene ist die Cesium-Hoehenachse LN02.
- import { chCesiumGeoidAnteil } from '@/lib/ch/kontext/hoehenbezug';
+diff --git a/apps/viewer/src/lib/geo/cesium-model-origin.ts b/apps/viewer/src/lib/geo/cesium-model-origin.ts
+index 46d422b0ee29b181c1a5e39eb3250ffef3891490..d164acb8a75b3a8a250024cd2858b3e09817a5dd 100644
+--- a/apps/viewer/src/lib/geo/cesium-model-origin.ts
++++ b/apps/viewer/src/lib/geo/cesium-model-origin.ts
+@@ -17,6 +17,9 @@ import { combinedScaleFactor, gridCoordinateSource, type GridCoordinateSource }
+ import { getEffectiveAxisScales, resolveMapUnitToMetreScale } from './geo-scale';
+ import { shouldApplyGeoidUndulation } from './cesium-placement';
+ import { resolveMapAxisDirection } from './map-axis-direction';
++// Trassia (V-WELT-FIX-2): in dieser Szene ist die Cesium-Hoehenachse LN02.
++import { chCesiumGeoidAnteil } from '@/lib/ch/kontext/hoehenbezug';
 +import { chSwisstopoSr } from '@/lib/ch/kontext/swisstopo-hoehe';
- import { viewerToEnuRotation, type ViewerToEnuRotation } from './viewer-enu-rotation';
- import { ecefCameraFrame } from './ecef-camera-frame';
- import { viewBasis } from '@ifc-lite/renderer';
-@@ -202,7 +203,7 @@ export async function computeCesiumModelOrigin(
+ 
+ export interface GeodesicPosition {
+   longitude: number;
+@@ -111,7 +114,7 @@ export async function computeCesiumModelOrigin(
      // Undulation von der Umgebung abheben. Begruendung und Messung:
      // `lib/ch/kontext/hoehenbezug.ts`.
      const geoidUndulation = shouldApplyGeoidUndulation(heightsAreEllipsoidal)
@@ -412,10 +312,10 @@ index a434eeed52f4b787dabebe7bd14dc3e649687739..a7f794684faddd4cd4814c77a1638026
      const frame = computeGridFrame(projDef, easting, northing, lat);
      const kc = geographic ? 1 : combinedScaleFactor(frame.pointScale, lat, height + geoidUndulation);
 diff --git a/apps/viewer/src/lib/geo/terrain-elevation.ts b/apps/viewer/src/lib/geo/terrain-elevation.ts
-index d0a3b2fb2cc8086bccd1a8034bf94285b2548834..43ebc94f04c382aa62a00cd8283bac2c78f40746 100644
+index 2286372da8d2683f403a5aa4991b676b8013c330..79321a776f582a8e9a01babff623e094580bc74f 100644
 --- a/apps/viewer/src/lib/geo/terrain-elevation.ts
 +++ b/apps/viewer/src/lib/geo/terrain-elevation.ts
-@@ -32,6 +32,8 @@ export interface TerrainElevationSample {
+@@ -30,6 +30,8 @@ export {
  export interface ResolveTerrainElevationOptions {
    cacheNamespace?: string;
    preferOrthometric?: boolean;
@@ -424,7 +324,7 @@ index d0a3b2fb2cc8086bccd1a8034bf94285b2548834..43ebc94f04c382aa62a00cd8283bac2c
    /** Cancels fallbacks and detailed sampling when the owning Viewer retires. */
    cancellation?: TerrainElevationCancellation;
  }
-@@ -248,7 +250,7 @@ export async function resolveTerrainElevationDetailed(
+@@ -234,7 +236,7 @@ export async function resolveTerrainElevationDetailed(
    const cancellation = options.cancellation;
    if (cancellation?.isCancelled()) return null;
    const preferOrthometric = options.preferOrthometric ?? false;
@@ -433,7 +333,7 @@ index d0a3b2fb2cc8086bccd1a8034bf94285b2548834..43ebc94f04c382aa62a00cd8283bac2c
    const cached = terrainElevationCache.get(cacheKey);
    if (cached !== undefined) {
      console.debug(
-@@ -264,6 +266,7 @@ export async function resolveTerrainElevationDetailed(
+@@ -250,6 +252,7 @@ export async function resolveTerrainElevationDetailed(
    };
  
    for (const candidate of getTerrainSourceCandidates(preferOrthometric)) {

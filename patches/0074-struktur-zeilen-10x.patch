@@ -1,5 +1,5 @@
 diff --git a/apps/viewer/src/components/viewer/hierarchy/HierarchyNode.tsx b/apps/viewer/src/components/viewer/hierarchy/HierarchyNode.tsx
-index f381ecfecb867ce48a8d65ff0cf19b51f8aebe31..5ab1f4523760056aafe3e626070bbea18a34de4e 100644
+index 46c0832290b1a401dbc4796e1ea489784c004c37..ed92867f9c8690f511b77ceae4609ef79d045e0c 100644
 --- a/apps/viewer/src/components/viewer/hierarchy/HierarchyNode.tsx
 +++ b/apps/viewer/src/components/viewer/hierarchy/HierarchyNode.tsx
 @@ -5,6 +5,7 @@
@@ -8,9 +8,9 @@ index f381ecfecb867ce48a8d65ff0cf19b51f8aebe31..5ab1f4523760056aafe3e626070bbea1
  import { isIconFontOffered } from '@/lib/features/icon-font';
 +import { useChZeileGewaehlt } from '@/lib/ch/zeilen-auswahl';
  import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
+ import { Button } from '@/components/ui/button';
  import { cn } from '@/lib/utils';
- import { useTranslation } from '@/i18n';
-@@ -110,6 +111,7 @@ export function HierarchyNode({
+@@ -111,6 +112,7 @@ export function HierarchyNode({
    onRowFocus,
  }: HierarchyNodeProps) {
    const { t } = useTranslation();
@@ -50,10 +50,10 @@ index faa68bb4ba9c004ba04920fa190abb91bfdedf44..b3b53b7c37e599b9e0cc044f6e6d81be
          </TooltipTrigger>
          <TooltipContent>
 diff --git a/apps/viewer/src/components/viewer/hierarchy/ModelHeaderRow.tsx b/apps/viewer/src/components/viewer/hierarchy/ModelHeaderRow.tsx
-index 9b37aa0824e6224b037dc5c4a06b744c4aeea774..d69e210d981cbf1f84e79445a9d73cd7344ae109 100644
+index befab923ea11b57c8bfce24cc83c500587b392bc..c4da80316474c7ca0fb29482934f3962ff48bee3 100644
 --- a/apps/viewer/src/components/viewer/hierarchy/ModelHeaderRow.tsx
 +++ b/apps/viewer/src/components/viewer/hierarchy/ModelHeaderRow.tsx
-@@ -17,12 +17,15 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
+@@ -20,7 +20,8 @@ import { Button } from '@/components/ui/button';
  import { openRepositionModels } from '@/lib/model-placement/commands';
  import { cn } from '@/lib/utils';
  import { useTranslation } from '@/i18n';
@@ -63,14 +63,16 @@ index 9b37aa0824e6224b037dc5c4a06b744c4aeea774..d69e210d981cbf1f84e79445a9d73cd7
  import type { TreeNode } from './types';
  import type { HierarchyNodeAriaProps } from './HierarchyNode';
  import { ModelRowTags } from './ModelRowTags';
- import { SourceSyncIcon, useModelSyncProgress } from '@/components/sources/SourceDownloadStatus';
+@@ -34,6 +35,8 @@ const ModelSourceSyncIcon = lazyChunk(() =>
+   import('@/components/sources/SourceDownloadStatus').then(module => ({ default: module.ModelSourceSyncIcon })),
+ );
  
-+const ROW_ACTION = 'inline-flex h-6 w-6 shrink-0 items-center justify-center rounded opacity-70 hover:bg-muted hover:opacity-100 group-hover:opacity-100 transition-opacity focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring focus-visible:opacity-100';
++const ROW_ACTION = 'h-6 w-6 shrink-0 rounded p-0 text-muted-foreground opacity-70 transition-opacity hover:bg-muted hover:text-foreground hover:opacity-100 group-hover:opacity-100 focus-visible:opacity-100 [&_svg]:size-3.5';
 +
  export interface ModelHeaderRowProps extends HierarchyNodeAriaProps {
    node: TreeNode;
    virtualRow: { size: number; start: number };
-@@ -54,7 +57,8 @@ export function ModelHeaderRow({
+@@ -65,7 +68,8 @@ export function ModelHeaderRow({
    rowRef,
    onRowFocus,
  }: ModelHeaderRowProps) {
@@ -78,9 +80,9 @@ index 9b37aa0824e6224b037dc5c4a06b744c4aeea774..d69e210d981cbf1f84e79445a9d73cd7
 +  const { t } = useTranslation();
 +  const chSelected = useChZeileGewaehlt(node.id);
    const modelId = node.modelIds[0];
-   const syncState = useModelSyncProgress(modelId);
  
-@@ -87,11 +91,14 @@ export function ModelHeaderRow({
+   return (
+@@ -97,11 +101,14 @@ export function ModelHeaderRow({
            'focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary focus-visible:-outline-offset-2',
            'border-transparent',
            !modelVisible && 'opacity-50',
@@ -96,47 +98,48 @@ index 9b37aa0824e6224b037dc5c4a06b744c4aeea774..d69e210d981cbf1f84e79445a9d73cd7
            onModelHeaderClick(modelId, node.id, node.hasChildren);
          }}
        >
-@@ -108,13 +115,13 @@ export function ModelHeaderRow({
+@@ -118,13 +125,13 @@ export function ModelHeaderRow({
          )}
  
          <FileBox className="h-3.5 w-3.5 text-primary shrink-0" />
--        <span className="flex-1 text-sm truncate ml-1.5 text-zinc-900 dark:text-zinc-100">
-+        <span className="flex-1 min-w-0 text-sm truncate ml-1.5 text-zinc-900 dark:text-zinc-100">
+-        <span className="flex-1 text-sm truncate ml-1.5 text-foreground">
++        <span className="flex-1 min-w-0 text-sm truncate ml-1.5 text-foreground">
            {node.name}
          </span>
  
          {node.elementCount !== undefined && (
--          <span className="text-2xs font-mono bg-zinc-100 dark:bg-zinc-800 px-1.5 py-0.5 text-zinc-500 dark:text-zinc-400 rounded-none">
+-          <span className="text-2xs font-mono bg-muted px-1.5 py-0.5 text-muted-foreground rounded-none">
 -            {formatLocaleNumber(locale, node.elementCount)}
 +          <span className="ch-zeilenzahl shrink-0 px-1 text-2xs tabular-nums text-muted-foreground">
 +            {chZahlExakt(node.elementCount)}
            </span>
          )}
-         <PositionedDownload modelId={modelId} />
-@@ -144,7 +151,7 @@ export function ModelHeaderRow({
+         <FederationSlotRetry modelId={modelId} name={node.name} />
+@@ -160,7 +167,7 @@ export function ModelHeaderRow({
                    ? t('hierarchy.node.hideModelAriaLabel', { name: node.name })
                    : t('hierarchy.node.showModelAriaLabel', { name: node.name })
                }
--              className="p-[5px] opacity-0 group-hover:opacity-100 transition-opacity focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring focus-visible:opacity-100"
+-              className="h-auto rounded-none p-1.25 text-muted-foreground opacity-0 transition-opacity hover:bg-transparent hover:text-foreground group-hover:opacity-100 focus-visible:opacity-100 [&_svg]:size-3.5"
 +              className={ROW_ACTION}
              >
                {modelVisible ? (
-                 <Eye className="h-3.5 w-3.5 text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100" />
-@@ -168,7 +175,7 @@ export function ModelHeaderRow({
+                 <Eye className="h-3.5 w-3.5" />
+@@ -186,7 +193,8 @@ export function ModelHeaderRow({
                  }}
                  aria-label={t('hierarchy.node.syncModelAriaLabel', { name: node.name })}
                  className={cn(
--                  'p-[5px] opacity-0 group-hover:opacity-100 transition-opacity focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring focus-visible:opacity-100',
+-                  'h-auto rounded-none p-1.25 text-muted-foreground opacity-0 transition-opacity hover:bg-transparent hover:text-foreground group-hover:opacity-100 focus-visible:opacity-100 disabled:pointer-events-auto disabled:opacity-100 [&_svg]:size-3.5',
 +                  ROW_ACTION,
++                  'disabled:pointer-events-auto disabled:opacity-100',
                    sourceSyncing && 'opacity-100',
                  )}
                  disabled={sourceSyncing}
-@@ -198,7 +205,7 @@ export function ModelHeaderRow({
+@@ -221,7 +229,7 @@ export function ModelHeaderRow({
                    onRemoveModel(modelId, e);
                  }}
                  aria-label={t('hierarchy.node.removeModelAriaLabel', { name: node.name })}
--                className="p-[5px] opacity-0 group-hover:opacity-100 transition-opacity focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring focus-visible:opacity-100"
+-                className="h-auto rounded-none p-1.25 text-muted-foreground opacity-0 transition-opacity hover:bg-transparent hover:text-foreground group-hover:opacity-100 focus-visible:opacity-100 [&_svg]:size-3.5"
 +                className={ROW_ACTION}
                >
-                 <X className="h-3.5 w-3.5 text-zinc-400 hover:text-red-500" />
-               </button>
+                 <X className="h-3.5 w-3.5" />
+               </Button>

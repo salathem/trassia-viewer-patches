@@ -1,8 +1,8 @@
 diff --git a/apps/viewer/src/hooks/dxfExportGeoref.test.ts b/apps/viewer/src/hooks/dxfExportGeoref.test.ts
-index 659c3ebdbf5eaca72a3bd7618e886ce9fd027c2f..4a0e8b61ba3974687c541f36a81b5fd2962d8db5 100644
+index e7280715a90225d43a0b55ce561cfac10f4cca91..c05a9b5e4648614876cbe23de135e3e03986094f 100644
 --- a/apps/viewer/src/hooks/dxfExportGeoref.test.ts
 +++ b/apps/viewer/src/hooks/dxfExportGeoref.test.ts
-@@ -377,8 +377,8 @@ describe('DXF export georeference round trip (through the real writer + parser)'
+@@ -379,8 +379,8 @@ describe('DXF export georeference round trip (through the real writer + parser)'
        flipped: false,
      });
      const dxf = exportToDXF(drawing, { coordinateTransform: transform });
@@ -14,10 +14,10 @@ index 659c3ebdbf5eaca72a3bd7618e886ce9fd027c2f..4a0e8b61ba3974687c541f36a81b5fd2
      const doc = parseDxf(dxf);
      const line = doc.entities.find((e) => e.kind === 'line');
 diff --git a/packages/drawing-2d/src/dxf-exporter.test.ts b/packages/drawing-2d/src/dxf-exporter.test.ts
-index 46c6191265d2abc7a8a7e11bdc540cf26fedb144..eecdcb166e1f363ca587a0bf30f35ea08feaa4af 100644
+index 955e5968b56632d1b228e5c61f50b00d43cfc9e7..af51a84f77a2572d56b0c318a37ef007d3b60b0b 100644
 --- a/packages/drawing-2d/src/dxf-exporter.test.ts
 +++ b/packages/drawing-2d/src/dxf-exporter.test.ts
-@@ -85,10 +85,12 @@ const underlay = (): DxfUnderlay => ({
+@@ -117,10 +117,12 @@ describe('DXF entity colour is BYLAYER unless it differs from its layer (#12667)
  });
  
  describe('DXFExporter', () => {
@@ -32,32 +32,41 @@ index 46c6191265d2abc7a8a7e11bdc540cf26fedb144..eecdcb166e1f363ca587a0bf30f35ea0
      expect(doc.entities).toHaveLength(0);
    });
 diff --git a/packages/drawing-2d/src/dxf-exporter.ts b/packages/drawing-2d/src/dxf-exporter.ts
-index 327dd5fb9258b6c89365b23e2ac055fd6318ddd4..7a83737bbe20a9048e7400f66090d890162ae822 100644
+index 672849d0416abc2589978b59960bb20c4486e057..002c0cf5c5b05d5e62d191f935a7bfac79a692f5 100644
 --- a/packages/drawing-2d/src/dxf-exporter.ts
 +++ b/packages/drawing-2d/src/dxf-exporter.ts
-@@ -21,10 +21,12 @@
-  *
-  * Output targets DXF R12 (AC1009) — see `dxf/writer.ts`'s module docs for
-  * why (handles/subclass markers are mandatory from R13 on; R12 needs
-- * neither and is the universal interop baseline). There is accordingly no
-- * `$INSUNITS` header variable; the unit (always metres) is stated in a
-- * `999` comment at the top of the file instead, optionally naming the
-- * `IfcProjectedCRS` via `metadataComment`.
-+ * neither and is the universal interop baseline). The unit (always metres)
-+ * is declared twice: as `$INSUNITS = 6`, which importers read, and in a
-+ * `999` comment at the top of the file, which is what R12 itself allows —
-+ * the comment optionally naming the `IfcProjectedCRS` via
-+ * `metadataComment`. See the writer's docs for why a post-R12 header
-+ * variable is written anyway (Trassia patch, audit finding M-11).
+@@ -5,8 +5,10 @@
+ /**
+  * Writes a Drawing2D and its reference underlays as DXF R12 (AC1009).
+  * Coordinates stay in drawing metres after the sheet flips, then pass
+- * through the caller's coordinateTransform. R12 carries the units and
+- * optional CRS in a 999 comment instead of an $INSUNITS header.
++ * through the caller's coordinateTransform. The unit (always metres) is
++ * declared twice: as `$INSUNITS = 6`, which importers read, and with the
++ * optional CRS in a 999 comment, which is what R12 itself allows. See the
++ * writer's docs (Trassia patch, audit finding M-11).
   */
  
- import type { Drawing2D, DrawingLine, DrawingPolygon, LineCategory, Point2D } from './types.js';
+ import { styleCategoryOf, type Drawing2D, type DrawingLine, type DrawingPolygon, type LineCategory, type Point2D } from './types.js';
+diff --git a/packages/drawing-2d/src/dxf/writer-sanitize.ts b/packages/drawing-2d/src/dxf/writer-sanitize.ts
+index 9ae9edb62f7a7097bbdebd9334f01138bbe467c2..4e5b6ef48afe96a360cdcde666e7a864a177275d 100644
+--- a/packages/drawing-2d/src/dxf/writer-sanitize.ts
++++ b/packages/drawing-2d/src/dxf/writer-sanitize.ts
+@@ -25,7 +25,7 @@ export interface DxfLayerRecord {
+ export const H_ALIGN_CODE: Record<DxfTextHAlign, number> = { left: 0, center: 1, right: 2 };
+ export const V_ALIGN_CODE: Record<DxfTextVAlign, number> = { baseline: 0, bottom: 1, middle: 2, top: 3 };
+ 
+-/** Default `999` comment prepended to the file (states units — R12 has no `$INSUNITS`). */
++/** Default `999` comment prepended to the file (states units alongside `$INSUNITS`). */
+ export const DEFAULT_HEADER_COMMENT = 'ifc-lite section export - units: metres';
+ 
+ /**
 diff --git a/packages/drawing-2d/src/dxf/writer.test.ts b/packages/drawing-2d/src/dxf/writer.test.ts
-index 5eef0a43c78083b95d27d49920db23a49482bf58..09d8ccf372440d9396b448d50fcb251b1795af1a 100644
+index 8a1fd37695f02c20d0ffc05e7b136566723633e1..ec64d4f99b5bc674e0920149b48078056db3b36b 100644
 --- a/packages/drawing-2d/src/dxf/writer.test.ts
 +++ b/packages/drawing-2d/src/dxf/writer.test.ts
-@@ -24,16 +24,18 @@ import { parseDxf } from './parser.js';
- import type { DxfLineEntity, DxfPolylineEntity, DxfTextEntity } from './types.js';
+@@ -39,16 +39,18 @@ describe('DxfWriter BYLAYER colour (#12667)', () => {
+ });
  
  describe('DxfWriter structure', () => {
 -  it('writes HEADER with $ACADVER=AC1009 (R12) and no $INSUNITS', () => {
@@ -78,7 +87,7 @@ index 5eef0a43c78083b95d27d49920db23a49482bf58..09d8ccf372440d9396b448d50fcb251b
      const w = new DxfWriter();
      const dxf = w.toString();
      expect(dxf.startsWith('999\n')).toBe(true);
-@@ -135,9 +137,10 @@ describe('DxfWriter entity round trip (via this package\'s own parser)', () => {
+@@ -150,9 +152,10 @@ describe('DxfWriter entity round trip (via this package\'s own parser)', () => {
      const layer = w.layer('walls', '#000000');
      w.addLine({ x: 1.5, y: -2.25 }, { x: 10, y: 20 }, layer);
      const doc = parseDxf(w.toString());
@@ -93,7 +102,7 @@ index 5eef0a43c78083b95d27d49920db23a49482bf58..09d8ccf372440d9396b448d50fcb251b
      const line = doc.entities[0] as DxfLineEntity;
      expect(line.kind).toBe('line');
 diff --git a/packages/drawing-2d/src/dxf/writer.ts b/packages/drawing-2d/src/dxf/writer.ts
-index d9e9de5ebb8d81d039ca320bdc5e7b2c153024b3..8b96d422a5145aa25299c45f43b77a84de9c3d9e 100644
+index 1f4fad93bcb98a02d30a0f4c0600bcf2f2764aa3..ccb7487f7499e4ce35809598453d42f4823d0e6d 100644
 --- a/packages/drawing-2d/src/dxf/writer.ts
 +++ b/packages/drawing-2d/src/dxf/writer.ts
 @@ -22,9 +22,17 @@
@@ -117,16 +126,7 @@ index d9e9de5ebb8d81d039ca320bdc5e7b2c153024b3..8b96d422a5145aa25299c45f43b77a84
   *  - `LWPOLYLINE` doesn't exist until R14 either; polylines are written as
   *    classic `POLYLINE` + `VERTEX`* + `SEQEND`.
   *  - No group 5 (handle) or group 100 (subclass marker) anywhere in this
-@@ -68,7 +76,7 @@ interface DxfLayerRecord {
- const H_ALIGN_CODE: Record<DxfTextHAlign, number> = { left: 0, center: 1, right: 2 };
- const V_ALIGN_CODE: Record<DxfTextVAlign, number> = { baseline: 0, bottom: 1, middle: 2, top: 3 };
- 
--/** Default `999` comment prepended to the file (states units — R12 has no `$INSUNITS`). */
-+/** Default `999` comment prepended to the file (states units alongside `$INSUNITS`). */
- const DEFAULT_HEADER_COMMENT = 'ifc-lite section export - units: metres';
- 
- /**
-@@ -323,11 +331,17 @@ export class DxfWriter {
+@@ -255,11 +263,17 @@ export class DxfWriter {
      const [minX, minY, maxX, maxY] = this.hasExtents()
        ? [this.minX, this.minY, this.maxX, this.maxY]
        : [0, 0, 0, 0];

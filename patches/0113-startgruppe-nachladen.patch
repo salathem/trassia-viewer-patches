@@ -1,0 +1,49 @@
+diff --git a/apps/viewer/src/lib/panels/renderPanelBody.tsx b/apps/viewer/src/lib/panels/renderPanelBody.tsx
+index 35a792d210ef940256547a1246fd2d7bc40d48c4..82dea4115180f21498a6f5d9a58764acd035f5a1 100644
+--- a/apps/viewer/src/lib/panels/renderPanelBody.tsx
++++ b/apps/viewer/src/lib/panels/renderPanelBody.tsx
+@@ -46,8 +46,10 @@ import { ChDrapePanel } from '@/components/viewer/ChDrapePanel';
+ // Trassia overlay (not upstream) — Paket V-KUBATUR, siehe ChKubaturPanel.tsx.
+ import { ChKubaturPanel } from '@/components/viewer/ChKubaturPanel';
+ // Trassia overlay (not upstream) — Paket V-LAENGSSCHNITT, siehe
+-// ChLaengsschnittPanel.tsx.
+-import { ChLaengsschnittPanel } from '@/components/viewer/ChLaengsschnittPanel';
++// ChLaengsschnittPanel.tsx. Nachgeladen: es zieht den DXF-Schreiber von drawing-2d mit.
++const ChLaengsschnittPanel = lazyChunk(() =>
++  import('@/components/viewer/ChLaengsschnittPanel').then((m) => ({ default: m.ChLaengsschnittPanel })),
++);
+ // Trassia overlay (not upstream) — Trassierungs-Spike S0. Der EINZIGE Weg zu
+ // den schweren Modulen des Spikes (Normalprofil, Korridor, Befunde) fuehrt
+ // ueber diesen dynamischen Import, und der Fall `entwurf` ist ohne
+@@ -267,7 +269,11 @@ function panelBody(id: WorkspacePanelId, onClose: () => void): ReactNode {
+     case 'idsStudio': return <IdsStudioPanelBody />;
+     case 'drape': return <ChDrapePanel onClose={onClose} />;
+     case 'kubatur': return <ChKubaturPanel onClose={onClose} />;
+-    case 'laengsschnitt': return <ChLaengsschnittPanel onClose={onClose} />;
++    case 'laengsschnitt': return (
++      <ChEntwurfFehlergrenze key="laengsschnitt" titel="Der Längsschnitt">
++        <Suspense fallback={null}><ChLaengsschnittPanel onClose={onClose} /></Suspense>
++      </ChEntwurfFehlergrenze>
++    );
+     // Trassia (Trassierungs-Spike S0, nur bei `?entwurf=1`).
+     case 'entwurf': return (
+       <ChEntwurfFehlergrenze>
+diff --git a/apps/viewer/vite-chunks.ts b/apps/viewer/vite-chunks.ts
+index 778c92b3b286df07de7569cc48c8edb1797dff1a..738d8aa7e3ca725b2ef9aed153f533e2f27021ea 100644
+--- a/apps/viewer/vite-chunks.ts
++++ b/apps/viewer/vite-chunks.ts
+@@ -227,9 +227,12 @@ export const drawingSharedChunkGroup = allowlistGroup('drawing-shared', drawingS
+ 
+ /** Lazy: small drawing, DXF, georef and appearance modules the Drawing panel and operations share. */
+ export const drawingLeavesModules = [
+-  'hooks/useDxfUnderlay', 'hooks/dxfUnderlayWorldLines', 'hooks/dxfUnderlayMath', 'hooks/dxfExportGeoref', 'hooks/pdfSectionLayout',
++  // Trassia: `dxfUnderlayMath` samt `dxfUnderlayWorldLines`, `dxfExportGeoref` und `useAnchorGeoreference` fehlen hier,
++  // denn unsere Oberflaeche braucht sie beim Start.
++  // In dieser Gruppe laege Startcode ausserhalb der Startgruppe, und beide importierten sich gegenseitig (check-startup-chunks.mjs).
++  'hooks/useDxfUnderlay', 'hooks/pdfSectionLayout',
+   'hooks/ingest/dxfIngest', 'lib/drawing/element-tags',
+-  'lib/drawing2d-markup/dimension-graphics', 'lib/geo/useAnchorGeoreference',
++  'lib/drawing2d-markup/dimension-graphics',
+ ] as const;
+ const drawingLeavesChunkGroup = allowlistGroup('drawing-leaves', drawingLeavesModules);
+ 

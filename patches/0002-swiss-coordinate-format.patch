@@ -1,11 +1,11 @@
 diff --git a/apps/viewer/src/components/viewer/tools/measure-modes/geo-readout.tsx b/apps/viewer/src/components/viewer/tools/measure-modes/geo-readout.tsx
-index 1c0519c411186ad6c56dbea230185595a471fa0a..f51469b04cf76c13c71ad6919410b39fc2792088 100644
+index 728ee07c047016e881f0cecec31c9227c7e9507c..77ecb10e5e97dd43141e652de7e95afba1ccafad 100644
 --- a/apps/viewer/src/components/viewer/tools/measure-modes/geo-readout.tsx
 +++ b/apps/viewer/src/components/viewer/tools/measure-modes/geo-readout.tsx
-@@ -22,8 +22,10 @@ import {
+@@ -21,8 +21,10 @@ import {
+   type LatLon,
  } from '@/lib/geo/reproject';
  import { useTranslation } from '@/i18n/useTranslation';
- import { createCesiumBridge } from '@/lib/geo/cesium-bridge';
 -import { isGeographicProj4 } from '@ifc-lite/geo/proj4';
 +import { declaredEpsgCode, isGeographicProj4 } from '@ifc-lite/geo/proj4';
  import { useViewerStore } from '@/store';
@@ -14,7 +14,7 @@ index 1c0519c411186ad6c56dbea230185595a471fa0a..f51469b04cf76c13c71ad6919410b39f
  // Side-effect import: merges the measure catalogue into the runtime `en`
  // object so `t('measure.*')` resolves under the real 'en' locale (see that
  // module's own doc comment).
-@@ -31,9 +33,25 @@ import { useViewerStore } from '@/store';
+@@ -30,9 +32,25 @@ import { useViewerStore } from '@/store';
  export interface Vec3Like { x: number; y: number; z: number }
  export interface Enh { e: string; n: string; h: string }
  
@@ -41,7 +41,7 @@ index 1c0519c411186ad6c56dbea230185595a471fa0a..f51469b04cf76c13c71ad6919410b39f
   * MapConversion offsets are in the authored map unit (millimetres for the
   * bundled sample), so we convert to metres with the anchor's map-unit scale —
   * the raw offsets would read ~1000x too large for a metre CRS.
-@@ -44,11 +62,11 @@ export function projectedEnh(point: Vec3Like, anchor: AnchorGeoreference): Enh |
+@@ -43,11 +61,11 @@ export function projectedEnh(point: Vec3Like, anchor: AnchorGeoreference): Enh |
    if (anchor.geographic) return null;
    const proj = viewerPointToProjected(point, anchor.eff, anchor.originViewer);
    const { projectedCRS, lengthUnitScale } = anchor.eff;
@@ -92,10 +92,10 @@ index eed0150465131a9a38dd326c20940e5d2e9199f5..c045e4685301bf77ff4331a477aabb5a
 +  return WELL_KNOWN_CRS[name.trim().toLowerCase().replace(/\s+/g, ' ')];
  }
 diff --git a/scripts/api-surface.json b/scripts/api-surface.json
-index 6900fbeb657dfd511deacf54642dbfaec08fe88f..63b28265fda912ca8e74569531de497bf91e6d50 100644
+index caab0411378a4b6aef88a9dfbfb6319b89a2642b..e74087e215d6a3f5472bc8ec495a7062da421c33 100644
 --- a/scripts/api-surface.json
 +++ b/scripts/api-surface.json
-@@ -6911,6 +6911,7 @@
+@@ -7101,6 +7101,7 @@
      "computeGridFrame: function",
      "computeGridPointFactors: function",
      "coordinatesToLatLon: function",

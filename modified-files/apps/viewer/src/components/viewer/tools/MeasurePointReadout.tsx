@@ -66,7 +66,7 @@ import { ChGeoStatus } from './measure-modes/ch-geo-status';
 function CoordRow({ label, value, hint }: { label: string; value: string; hint?: string }) {
   return (
     <div className="flex items-baseline gap-2 whitespace-nowrap">
-      <span className="w-[4.5rem] shrink-0 font-mono text-2xs uppercase tracking-wider text-muted-foreground">
+      <span className="w-18 shrink-0 font-mono text-2xs uppercase tracking-wider text-muted-foreground">
         {label}
       </span>
       <span className="font-mono text-2xs tabular-nums">{value}</span>
@@ -148,7 +148,7 @@ export function MeasurePointReadout() {
 
       <div className="overflow-x-auto">
         <CoordRow
-          label={frame.rebased ? t('measure.point.rowAnchor') : t('measure.point.rowModel')}
+          label={frame.rebased ? t('measure.point.rowAnchor') : t('common.model')}
           value={formatCoordinateTriple(coords.world)}
           hint="m"
         />

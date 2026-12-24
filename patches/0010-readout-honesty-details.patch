@@ -1,8 +1,8 @@
 diff --git a/apps/viewer/src/components/viewer/tools/formatDistance.ts b/apps/viewer/src/components/viewer/tools/formatDistance.ts
-index de980c586b8889a29a97a549cd8d1959b8b7bb72..db76395e632c41bb932fec1b94b088b6896cd6ee 100644
+index 4e752b75afaf1824548e288593e6b79211873c41..bafdd9fe6eab944cad96ba18808a9be0818af6e5 100644
 --- a/apps/viewer/src/components/viewer/tools/formatDistance.ts
 +++ b/apps/viewer/src/components/viewer/tools/formatDistance.ts
-@@ -15,6 +15,12 @@ const EMPTY_UNITS = ProjectUnits.empty();
+@@ -16,6 +16,12 @@ const EMPTY_UNITS = ProjectUnits.empty();
  /** Auto-scaled metric string (mm / cm / m / km), the fallback used when no
   *  LENGTHUNIT override is set. */
  function formatAutoScaledMetric(meters: number): string {
@@ -16,7 +16,7 @@ index de980c586b8889a29a97a549cd8d1959b8b7bb72..db76395e632c41bb932fec1b94b088b6
      return `${(meters * 1000).toFixed(1)} mm`;
    } else if (meters < 1) {
 diff --git a/apps/viewer/src/components/viewer/tools/measure-modes/components.test.ts b/apps/viewer/src/components/viewer/tools/measure-modes/components.test.ts
-index 71f4525ee35e40e1ff2efa5c267086ca4ee06d81..424c0326b2d82322ad0aa6fa8ce0a36c7b3708a5 100644
+index df5b8b56a13ffefc3a14f0b0be63b75156a4d43d..7747d97807b3f738fb80d251bc389d8cf31437aa 100644
 --- a/apps/viewer/src/components/viewer/tools/measure-modes/components.test.ts
 +++ b/apps/viewer/src/components/viewer/tools/measure-modes/components.test.ts
 @@ -72,7 +72,11 @@ describe('formatSignedDistance', () => {
@@ -32,3 +32,26 @@ index 71f4525ee35e40e1ff2efa5c267086ca4ee06d81..424c0326b2d82322ad0aa6fa8ce0a36c
    });
  });
  
+@@ -131,7 +135,7 @@ describe('formatSignedDistance rounds the sign with the value (#11465)', () => {
+   it('prints a delta that rounds to zero without a minus sign', () => {
+     assert.strictEqual(formatSignedDistance(-1e-7), '0.0 mm');
+     assert.strictEqual(formatSignedDistance(-1e-7, { LENGTHUNIT: 'm' }), '0 m');
+-    assert.strictEqual(formatSignedDistance(-0), '0.0 mm');
++    assert.strictEqual(formatSignedDistance(-0), '0.000 m'); // Trassia: genau null in Metern
+   });
+   it('keeps the minus sign when a digit is shown', () => {
+     assert.strictEqual(formatSignedDistance(-0.0004), '-0.4 mm');
+diff --git a/apps/viewer/src/components/viewer/tools/signedByPrintedValue.ts b/apps/viewer/src/components/viewer/tools/signedByPrintedValue.ts
+index 903c14c85b0a2572c51a2ce1da7e3cd96b248e1c..cb1e02437926e4651193ba315ead3a932a4f8d35 100644
+--- a/apps/viewer/src/components/viewer/tools/signedByPrintedValue.ts
++++ b/apps/viewer/src/components/viewer/tools/signedByPrintedValue.ts
+@@ -10,7 +10,8 @@
+  */
+ export function signedByPrintedValue(value: number, format: (magnitude: number) => string, plus: boolean): string {
+   const magnitude = format(Math.abs(value));
+-  if (Number.isNaN(value) || magnitude === format(0)) return magnitude;
++  // Trassia: formatDistance schreibt genau null als «0.000 m», eine gerundete Null aber als «0.0 mm». Beide ohne Vorzeichen.
++  if (Number.isNaN(value) || magnitude === format(0) || magnitude === format(Number.MIN_VALUE)) return magnitude;
+   if (value < 0) return `-${magnitude}`;
+   return plus ? `+${magnitude}` : magnitude;
+ }

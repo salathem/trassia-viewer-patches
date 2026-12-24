@@ -1,387 +1,123 @@
 diff --git a/apps/viewer/src/components/viewer/StatusBar.tsx b/apps/viewer/src/components/viewer/StatusBar.tsx
-index 87ad5d88311658ecd9aebbd743bf8f4e529209e8..332c8b1f70910cfcbd3f9753d490d1c6840911ce 100644
+index 83520ad3a1522c1ff1b80a3dfbe0d39f6de2ed84..8c140c9fcfd81731577995b208019bfacfc0c03e 100644
 --- a/apps/viewer/src/components/viewer/StatusBar.tsx
 +++ b/apps/viewer/src/components/viewer/StatusBar.tsx
-@@ -242,7 +242,7 @@ export function StatusBar() {
+@@ -247,7 +247,7 @@ export function StatusBar() {
+             the 28px bar; `py-0.5` on the 14px label made it 20px (#8802). */}
          {activeStreamCanceller && (
-           <button
-             type="button"
+           <PlainButton
 -            onClick={() => activeStreamCanceller()}
 +            onClick={() => selectLoadCanceller(useViewerStore.getState())?.()}
-             className="inline-flex h-6 items-center px-2 rounded border border-destructive/40 text-destructive text-2xs uppercase tracking-wider hover:bg-destructive hover:text-destructive-foreground transition-colors"
+             className="inline-flex h-6 items-center px-2 rounded border border-destructive/40 text-destructive text-2xs uppercase tracking-wider hover:bg-destructive hover:text-destructive-foreground"
              title={t('shellChrome.statusBar.cancelStreamTitle')}
            >
-diff --git a/apps/viewer/src/hooks/ingest/adaptiveGeometryOptions.ts b/apps/viewer/src/hooks/ingest/adaptiveGeometryOptions.ts
-index b5a4112df33cc1c89a8451a3d2e8094dec188c9f..c989a0b60f02769792172dbaee58cf5fc1e7e15c 100644
---- a/apps/viewer/src/hooks/ingest/adaptiveGeometryOptions.ts
-+++ b/apps/viewer/src/hooks/ingest/adaptiveGeometryOptions.ts
-@@ -24,6 +24,7 @@ export const ADAPTIVE_SYNC_THRESHOLD_BYTES = 2 * 1024 * 1024;
- export type AdaptiveGeometryInputs = Pick<AdaptiveGeometryOptions,
-   'signal' | 'stallPhaseHandle' | 'existingSab' | 'sharedRtcOffset' | 'onEntityIndex' | 'sourceFingerprint' | 'workerCountOverride' | 'trace'> & {
-   fileSizeMB: number;
-+  workerRequired?: boolean;
- };
+diff --git a/apps/viewer/src/hooks/ingest/localSourceLoad.ts b/apps/viewer/src/hooks/ingest/localSourceLoad.ts
+index 1ec13b693f433f24e545779734b6a2d53c421d65..4056cc6ceaa9c2003c45bfd8fafa72d51f5df52e 100644
+--- a/apps/viewer/src/hooks/ingest/localSourceLoad.ts
++++ b/apps/viewer/src/hooks/ingest/localSourceLoad.ts
+@@ -193,7 +193,7 @@ export async function loadLocalSource(ctx: LocalLoadContext): Promise<void> {
+   }), metadataAbort.signal);
+   const streamingFileOoc = b.oocSession.active;
+   let fileReadStart = performance.now();
+-  const earlyReadPromise = !contextFormat && !pointCloudFormat && !landXmlCandidate && !headIsZip(headBuf) && !streamingFileOoc ? acquireFileBuffer(file, headFormat !== 'ifcx') : null;
++  const earlyReadPromise = !contextFormat && !pointCloudFormat && !landXmlCandidate && !headIsZip(headBuf) && !streamingFileOoc ? acquireFileBuffer(file, headFormat !== 'ifcx', metadataAbort.signal) : null;
+   earlyReadPromise?.catch(() => { /* swallow-ok: re-awaited or dropped if superseded */ });
+   beginLoad();
  
- export function adaptiveGeometryOptions(inputs: AdaptiveGeometryInputs): AdaptiveGeometryOptions {
-@@ -31,7 +32,7 @@ export function adaptiveGeometryOptions(inputs: AdaptiveGeometryInputs): Adaptiv
-   return {
-     ...rest,
-     hungJobTimeoutMs: DEFAULT_HUNG_JOB_TIMEOUT_MS, // the loader reads skippedHungElements
--    sizeThreshold: ADAPTIVE_SYNC_THRESHOLD_BYTES,
-+    sizeThreshold: rest.workerRequired ? 0 : ADAPTIVE_SYNC_THRESHOLD_BYTES,
-     // Dynamic batches: small first, then large.
-     batchSize: getDynamicBatchConfig(fileSizeMB),
-   };
-diff --git a/apps/viewer/src/hooks/ingest/geometryEventSource.ts b/apps/viewer/src/hooks/ingest/geometryEventSource.ts
-index be758807f48ad042a1f32c4c9f7f8c4ae62e509a..51f85bc6990342dcb8ea9e2bc0de37cba74e367e 100644
---- a/apps/viewer/src/hooks/ingest/geometryEventSource.ts
-+++ b/apps/viewer/src/hooks/ingest/geometryEventSource.ts
-@@ -46,6 +46,7 @@ export interface GeometryEventRequest {
-   activity: { interrupt?: () => void; fail(message: string): string };
-   /** A small-file fast-path run started at the pick (fastPath.ts); its events replace the pool's. */
-   fastRun?: FastGeometryRun | null;
-+  workerRequired?: boolean;
+@@ -242,7 +242,7 @@ export async function loadLocalSource(ctx: LocalLoadContext): Promise<void> {
+     ? { buffer: headBuf, view: new Uint8Array(headBuf), isShared: false }
+     : streamingFileOoc
+       ? { buffer: new ArrayBuffer(0), view: new Uint8Array(0), isShared: false }
+-      : await (earlyReadPromise ?? (fileReadStart = performance.now(), acquireFileBuffer(file, headFormat !== 'ifcx'))); // IFCX is JSON: never a SAB (#647)
++      : await (earlyReadPromise ?? (fileReadStart = performance.now(), acquireFileBuffer(file, headFormat !== 'ifcx', metadataAbort.signal))); // IFCX is JSON: never a SAB (#647)
+   // The one source buffer; ArrayBuffer-only APIs copy at their call site (ingest/sourceBuffers.ts).
+   let buffer: ArrayBuffer | SharedArrayBuffer = acquired.buffer;
+   const fileReadMs = performance.now() - fileReadStart;
+diff --git a/apps/viewer/src/hooks/ingest/primaryReplacement.ts b/apps/viewer/src/hooks/ingest/primaryReplacement.ts
+index cdee1c5e13c11e0bd221e6cef9afc530bd7f1985..cb0f9f7282f4ffc5b93b7fd0fb360362684d619c 100644
+--- a/apps/viewer/src/hooks/ingest/primaryReplacement.ts
++++ b/apps/viewer/src/hooks/ingest/primaryReplacement.ts
+@@ -92,8 +92,10 @@ interface PrimaryLoadEnd {
+   initialized: boolean;
+   /** No newer load took over, including a resource retry, which carries the scene itself. */
+   current: boolean;
+-  /** The user cancelled the load: a cancel keeps today's empty viewer. Declining a size prompt is a refusal, not this. */
++  /** The load was abandoned (a Cancel, or a newer load). Declining a size prompt is a refusal, not this. */
+   cancelled: boolean;
++  /** Trassia (0085): the user pressed Cancel. Upstream leaves an empty viewer; here the replaced scene comes back. */
++  userCancelled?: boolean;
+   modelId: string;
+   file: File | undefined;
+   /** Resolves once the failed load's geometry processors are freed (a resource retry's and every earlier attempt's); a still-running parse defers a free. */
+@@ -102,6 +104,8 @@ interface PrimaryLoadEnd {
+ 
+ /** Whether a primary that reset the viewer failed with nothing else loaded, so its scene should be reopened. */
+ function shouldRestore(end: PrimaryLoadEnd, models: ReadonlyMap<string, FederatedModel>): boolean {
++  // The Cancel already emptied the viewer; a load started since then owns the scene.
++  if (end.userCancelled) return end.initialized && models.size === 0 && !isModelLoadPending();
+   if (!end.initialized || !end.current || end.cancelled) return false;
+   if (end.file && isStaleDeploymentLoadFailure(end.file)) return false; // the page reload reopens this file
+   const own = models.get(end.modelId);
+@@ -237,10 +241,10 @@ export function planReplacedSceneRestore(
+           if (!model.visible) state.setModelVisibility(model.id, false);
+         }
+       }
+-      restoreFailureUi(reopenOffers.current());
++      if (!end.userCancelled) restoreFailureUi(reopenOffers.current()); // a Cancel has no failure to show again
+     } catch (error) {
+       console.warn('[primaryReplacement] reopening the replaced scene failed:', error);
+-      if (!takenOver()) restoreFailureUi(reopenOffers.current());
++      if (!takenOver() && !end.userCancelled) restoreFailureUi(reopenOffers.current());
+     } finally {
+       newer.stop();
+       reopenOffers.stop();
+diff --git a/apps/viewer/src/hooks/modelLoadCanceller.ts b/apps/viewer/src/hooks/modelLoadCanceller.ts
+index fde0bb363f5206d33fd3c2884418edb1ba008ade..94f3998ea5c4a7ce07628edd72abdebaf8e7b60b 100644
+--- a/apps/viewer/src/hooks/modelLoadCanceller.ts
++++ b/apps/viewer/src/hooks/modelLoadCanceller.ts
+@@ -38,6 +38,8 @@ interface LoadActivity {
+   handedOff?: boolean;
+   /** While set, Cancel calls this instead of discarding the load. */
+   interrupt?: () => void;
++  /** Trassia (0085): the user pressed Cancel; a primary then brings the replaced scene back (ingest/primaryReplacement.ts). */
++  userCancelled?: boolean;
  }
  
- /** The kernel one load runs on, decided before any work. */
-@@ -107,6 +108,7 @@ export function openGeometryEvents(kernel: GeometryKernelLoad, request: Geometry
- function adaptiveEvents(request: GeometryEventRequest): AsyncIterable<StreamingGeometryEvent> {
-   return request.processor.processAdaptive(request.view, adaptiveGeometryOptions({
-     fileSizeMB: request.fileSizeMB,
-+    workerRequired: request.workerRequired,
-     signal: request.signal,
-     stallPhaseHandle: request.stallPhaseHandle,
-     existingSab: request.existingSab,
-diff --git a/apps/viewer/src/hooks/ingest/serverAvailability.ts b/apps/viewer/src/hooks/ingest/serverAvailability.ts
-index 4b8d1e216a38c1202bb1a6dba1f282f0db9f06b7..5c39f3281654c3eedf6cd79394850fa4aed41e9d 100644
---- a/apps/viewer/src/hooks/ingest/serverAvailability.ts
-+++ b/apps/viewer/src/hooks/ingest/serverAvailability.ts
-@@ -41,7 +41,8 @@ export function isServerReachable(
-  * Silently check if the server is available (no console logging on failure).
-  * Returns the cached result if recently checked.
-  */
--export async function isServerAvailable(serverUrl: string, client: IfcServerClient, explicitlyConfigured = false): Promise<boolean> {
-+export async function isServerAvailable(serverUrl: string, client: IfcServerClient, explicitlyConfigured = false, signal?: AbortSignal): Promise<boolean> {
-+  signal?.throwIfAborted();
-   // First check if server is even reachable (prevents CORS errors)
-   if (!isServerReachable(serverUrl, undefined, explicitlyConfigured)) {
-     return false;
-@@ -54,10 +55,11 @@ export async function isServerAvailable(serverUrl: string, client: IfcServerClie
-   }
- 
-   try {
--    await client.health();
-+    await client.health({ signal });
-     serverAvailabilityCache = { serverUrl, available: true, checkedAt: now };
-     return true;
-   } catch {
-+    signal?.throwIfAborted();
-     // Silent failure - don't log network errors for unavailable server
-     serverAvailabilityCache = { serverUrl, available: false, checkedAt: now };
-     return false;
+ /** Per-load publication and error evidence; shared UI flags cannot settle a file. */
+@@ -45,6 +47,7 @@ export function createModelLoadActivity(subject: string) {
+   return {
+     subject, published: false, cancelled: false, handedOff: false, error: undefined as string | undefined,
+     interrupt: undefined as (() => void) | undefined,
++    userCancelled: false as boolean | undefined,
+     fail(message: string): string {
+       this.error = message;
+       return message;
+@@ -225,6 +228,7 @@ export function installModelLoadCanceller(
+     cancelRequested = true;
+     // A retained run keeps its published products; its stream then completes the load.
+     if (activity?.interrupt) { activity.interrupt(); return; }
++    if (activity) activity.userCancelled = true;
+     // Keep the native cancellation counter for other load observers.
+     store.getState().noteLoadCancelled();
+     // A primary's scene is the one every pending federated add is joining
 diff --git a/apps/viewer/src/hooks/useIfcLoader.ts b/apps/viewer/src/hooks/useIfcLoader.ts
-index 8d52a7d08b89ab5c4ab3de1be99209467fed285a..b3de4071900e1100103ab233fe3d3ed09fbab38b 100644
+index 7d38f439f23f940f20f5b2f10e2e5e61a7ed84f2..126637c45935d1dbd9b7c7fc094517b536f15aa0 100644
 --- a/apps/viewer/src/hooks/useIfcLoader.ts
 +++ b/apps/viewer/src/hooks/useIfcLoader.ts
-@@ -254,20 +254,22 @@ export function useIfcLoader() {
- 
-   const loadModel = useCallback(async (
-     source: ModelLoadSource,
--    target: LoadTarget = { kind: 'primary' },
-+    requestTarget: LoadTarget = { kind: 'primary' },
-     options?: ModelLoadOptions,
-   ): Promise<void> => {
-     if (options?.cancellation?.signal.aborted) return;
-     assertWorkflowOwner(options?.workflowOwner);
--    if (source.processedModel && target.kind !== 'primary') return refuseFederatedProcessedModel(options?.onLoadError);
-+    const primaryRequest = requestTarget.kind === 'primary';
-+    let target: LoadTarget = requestTarget;
-+    if (source.processedModel && !primaryRequest) return refuseFederatedProcessedModel(options?.onLoadError);
-     const { file } = source;
-     const fileName = source.file !== undefined ? source.file.name : source.name;
-     const draping = file && drapeIfGeoRaster(file); if (draping) return draping; // #5942: imagery, never a model
--    const geometryKernel = beginGeometryKernel(file, target, () => { if (file) void loadFileRef.current?.(file, target, options); }, { hasSourceBytes: file !== undefined }); if (geometryKernel.refused) return settleKernelRefusal(geometryKernel.refused, options?.onLoadError); // #7955 M2: out-of-scope retained requests stop before any work
-+    const geometryKernel = beginGeometryKernel(file, requestTarget, () => { if (file) void loadFileRef.current?.(file, requestTarget, options); }, { hasSourceBytes: file !== undefined }); if (geometryKernel.refused) return settleKernelRefusal(geometryKernel.refused, options?.onLoadError); // #7955 M2: out-of-scope retained requests stop before any work
-     const { resetViewerState, clearAllModels } = useViewerStore.getState();
-     // An unadmitted primary supersedes pending admissions, not the displayed model's hydration.
--    const admissionSession = target.kind === 'primary' ? ++admissionSessionRef.current : admissionSessionRef.current;
--    const primarySession = target.kind === 'primary' ? pendingPrimarySession(loadSessionRef.current) : null;
-+    const admissionSession = primaryRequest ? ++admissionSessionRef.current : admissionSessionRef.current;
-+    const primarySession = primaryRequest ? pendingPrimarySession(loadSessionRef.current) : null;
-     const joiningPrimary = primarySession ? null : pendingPrimarySessionRef.current;
-     const sessionOwner = primarySession ?? joiningPrimary ?? { value: loadSessionRef.current };
-     if (primarySession) pendingPrimarySessionRef.current = primarySession;
-@@ -275,7 +277,9 @@ export function useIfcLoader() {
-     const modelId = target.modelId ?? crypto.randomUUID();
-     const processedModel = source.processedModel && normalizedProcessedModel(source.processedModel); // one hash spelling for the record and the server
-     let cancelled = false;
--    const isCurrent = () => !cancelled && (target.kind === 'primary' && !primaryCommitted
-+    let previousModels: ReadonlySet<string> | null = null;
-+    let stagedSupersession: ReturnType<typeof watchLoadSupersession> | undefined;
-+    const isCurrent = () => !cancelled && !stagedSupersession?.signal.aborted && (primaryRequest && !primaryCommitted
-       ? admissionSessionRef.current === admissionSession : loadSessionRef.current === sessionOwner.value);
-     const isStale = () => !isCurrent();
-     let abortGeometry: (() => void) | null = null; // set once the geometry pool starts
-@@ -284,16 +288,18 @@ export function useIfcLoader() {
-     const activity = createModelLoadActivity(fileName);
-     let modelCompletion: ReturnType<typeof createModelLoadCompletion> | undefined;
-     let initialized = false, primaryCommitted = false;
--    const releaseCanceller = installModelLoadCanceller(target.kind, () => {
-+    const abandonOwnedLoad = () => {
-       cancelled = true; primarySession?.settle(false);
--      if (target.kind === 'primary' && primaryCommitted && loadSessionRef.current === currentSession) loadSessionRef.current += 1;
-+      if (primaryRequest && primaryCommitted && loadSessionRef.current === currentSession) loadSessionRef.current += 1;
+@@ -378,7 +378,7 @@ export function useIfcLoader() {
        metadataAbort.abort();
-       abortGeometry?.();
--    }, () => cancelOwnedStream, activity, () => initialized, target.kind === 'primary', options?.cancellation); // #5849: federated cancellation preserves loaded models
-+    };
-+    const releaseCanceller = installModelLoadCanceller(requestTarget.kind, abandonOwnedLoad,
-+      () => cancelOwnedStream, activity, () => initialized && primaryCommitted, primaryRequest, options?.cancellation);
-     if (isStale()) return;
-     const settleLoadUi = (progress: Parameters<typeof settleOwnedLoadUi>[1] = null) => settleOwnedLoadUi(releaseCanceller, progress, modelId);
- 
--    const retryThisLoad = options?.retryOperation ?? (() => { void loadModel(source, target, options); });
-+    const retryThisLoad = options?.retryOperation ?? (() => { void loadModel(source, requestTarget, options); });
-     const showLoadError = loadFailureReporter(file, activity, retryThisLoad, options?.onLoadError);
-     const localAdmission = file && createLocalIfcLoadAdmission(file, { isCurrent, signal: metadataAbort.signal, onCancel: () => { activity.cancelled = true; primarySession?.settle(false); settleLoadUi(); },
-       onFailure: error => {
-@@ -384,7 +390,7 @@ export function useIfcLoader() {
-       const retryTier = resolveResourceRetryTier({
-         kind,
-         attemptedTier: attemptedTessellationTier,
--        isPrimary: target.kind === 'primary',
-+        isPrimary: primaryRequest,
-         alreadyRetried: options?.isResourceRetry === true,
-       });
-       if (retryTier === null) return false;
-@@ -402,7 +408,7 @@ export function useIfcLoader() {
-       setGeometryStreamingActive(false);
-       // Wait for the replacement, whose own job reports the terminal result.
-       const retryLoad = loadFileRef.current;
--      await handOffToRetry(activity, retryLoad ? () => retryLoad(file, target, {
-+      await handOffToRetry(activity, retryLoad ? () => retryLoad(file, requestTarget, {
-         ...options,
-         tierOverride: retryTier,
-         isResourceRetry: true,
-@@ -413,7 +419,8 @@ export function useIfcLoader() {
-     const settleResumable = file && beginResumableLoad(file);
-     try {
-       const fileSize = processedModel?.bytes ?? file?.size ?? 0;
--      if (target.kind === 'primary' && gpuOnlyRequested(fileSize)) {
-+      const gpuOnly = primaryRequest && gpuOnlyRequested(fileSize);
-+      if (gpuOnly) {
-         await installGpuOnlyResidency();
-         if (isStale()) return;
-       }
-@@ -424,14 +431,18 @@ export function useIfcLoader() {
-       let modelSourceIdentity = '';
-       let placementIdentity: Promise<string | undefined> = Promise.resolve(undefined); // #7022: one hash for publication/cache.
-       let shardGeneration = instancedShardSupplyToken(modelId);
--      const commitPrimarySession = () => {
--        if (target.kind !== 'primary' || primaryCommitted) return;
-+      const commitPrimarySession = (): boolean => {
-+        if (isStale()) return false;
-+        if (!primaryRequest || primaryCommitted) return true;
-         options?.beforePrimaryReset?.();
-+        if (isStale()) return false;
-+        stagedSupersession?.stop();
-         releaseCanceller.commit(); currentSession = ++loadSessionRef.current; sessionOwner.value = currentSession; primaryCommitted = true;
-+        return true;
-       };
-       const initializeModel = () => {
--        if (initialized) return;
--        commitPrimarySession();
-+        if (initialized || isStale()) return;
-+        if (!previousModels && !commitPrimarySession()) return;
-         initialized = true;
-         // Reset all viewer state before loading new file — PRIMARY ONLY. A
-         // federated add must never wipe model #1; it joins the existing map.
-@@ -443,7 +454,7 @@ export function useIfcLoader() {
-           // A non-federated load has no layer stack behind it (#1717).
-           useViewerStore.getState().clearLayerStack();
-         }
--        primarySession?.settle(true);
-+        if (!previousModels) primarySession?.settle(true);
-         shardGeneration = instancedShardSupplyToken(modelId); // after our own reset: a later one (or a discard of this model) supersedes our shards
- 
-         // Reset memory accounting so per-load summaries don't accumulate across files.
-@@ -497,6 +508,23 @@ export function useIfcLoader() {
- 
-       };
- 
-+      const publishStagedPrimary = (keepBufferedTarget: boolean): boolean => {
-+        if (isStale() || !previousModels) return false;
-+        const models = useViewerStore.getState().models;
-+        if (models.size !== previousModels.size || [...previousModels].some(id => !models.has(id))) {
-+          abandonOwnedLoad();
-+          settleLoadUi();
-+          return false;
-+        }
-+        const bufferedTarget = target;
-+        previousModels = null;
-+        target = requestTarget;
-+        initialized = false;
-+        initializeModel();
-+        if (keepBufferedTarget) target = bufferedTarget;
-+        return primaryCommitted && !isStale();
-+      };
-+
-       // One finalizer owns publication and georeference alignment for every load.
-       const finalizeModel = async (
-         dataStore: IfcDataStore | null,
-@@ -515,6 +543,11 @@ export function useIfcLoader() {
-         // A complete model carries its identity (#7022); the pass ran beside the load.
-         const sourceContentHash = await trace.span('finalize.identityWait', () => placementIdentity);
-         if (isStale()) return;
-+        const staged = previousModels !== null;
-+        if (staged && (
-+          (patch?.loadState ?? 'complete') !== 'complete' || !dataStore || !geometryResult
-+          || !publishStagedPrimary(true)
-+        )) return;
-         // Ordering notice (issue #1804): alignment is baked into a scan at
-         // ITS load time (an f64 decode-time offset — it cannot be applied
-         // retroactively to already-quantised f32 GPU positions). If this
-@@ -539,7 +572,7 @@ export function useIfcLoader() {
-             }
-           }
-         }
--        if (target.kind === 'federated') {
-+        if (target.kind === 'federated' && !staged) {
-           if (!dataStore || !geometryResult) {
-             throw new Error('Federated model is missing its data store or geometry');
-           }
-@@ -662,6 +695,10 @@ export function useIfcLoader() {
-         }));
-         activity.published = true;
-         modelCompletion?.settleModel();
-+        if (staged) {
-+          if (instancedShards.length > 0) enqueueInstancedShards(modelId, instancedShards, shardGeneration);
-+          completeInstancedShardSupply(modelId, instancedShards.length, shardGeneration);
-+        }
-       };
-       const isResourceRetryLoad = options?.isResourceRetry === true;
-       // Ends every server load, upload or processed model: the geometry is already in the active slot.
-@@ -704,13 +741,35 @@ export function useIfcLoader() {
-         useViewerStore.getState().setLoadingFileName(file.name);
-         loadedBufferByteLength = source.byteLength;
-         loadStage = 'server-fetch';
--        return handleServerLoadAttempt(() => loadFromServer(file, source, () => isStale(), metadataAbort.signal, modelId, initialized ? undefined : initializeModel), isStale, completeServerLoad);
-+        const beforePublish = initialized && !previousModels ? undefined : () => {
-+          if (previousModels) {
-+            if (!publishStagedPrimary(false)) throw new DOMException('Model load was superseded', 'AbortError');
-+          } else initializeModel();
-+        };
-+        return handleServerLoadAttempt(() => loadFromServer(file, source, () => isStale(), metadataAbort.signal, modelId, beforePublish), isStale, completeServerLoad);
-       };
-       localAdmission.setServer(async parsedBytes => !serverAttempted && target.kind === 'primary' && !useViewerStore.getState().mergeLayers && serverUploadsEnabled() && geometryKernel.serverEnabled
-         ? tryServer({ byteLength: parsedBytes }) : false);
-       const preflightHead = target.kind === 'federated' ? federatedHead : await localAdmission.preflight();
-       if (preflightHead === null || isStale()) return;
--      commitPrimarySession(); // supersede old work before the new pick starter installs its own watchers
-+      const admittedFormat = preflightHead ? detectFormat(preflightHead) : 'unknown';
-+      const admittedIfc = preflightHead && (admittedFormat === 'ifc' || headIsZip(preflightHead)
-+        || (admittedFormat === 'unknown' && /\.(ifc|ifczip)$/i.test(file.name)));
-+      if (primaryRequest && !gpuOnly && geometryKernel.kind === 'exact' && admittedIfc) {
-+        const models = useViewerStore.getState().models;
-+        if ([...models.values()].some(model => model.geometryResult)) {
-+          // Reuse federated buffers while the incoming model has no scene slot.
-+          // Its own IFC frame is kept by the primary finalizer, never aligned to the old anchor.
-+          previousModels = new Set(models.keys());
-+          target = { kind: 'federated', modelId };
-+          stagedSupersession = watchLoadSupersession('any');
-+          stagedSupersession.signal.addEventListener('abort', () => {
-+            abandonOwnedLoad();
-+            settleLoadUi();
-+          }, { once: true });
-+        }
-+      }
-+      if (!previousModels && !commitPrimarySession()) return;
-       runPickStart({ file, target, kernel: geometryKernel, retry: options?.isResourceRetry === true || options?.tierOverride !== undefined, isCurrent }); // the one place work starts before the reset (ingest/pickStart.ts)
-       initializeModel();
-       const headBuf = preflightHead ?? await file.slice(0, FORMAT_HEAD_BYTES).arrayBuffer();
-@@ -761,7 +820,8 @@ export function useIfcLoader() {
-       const fileReadStart = performance.now();
-       const acquired: AcquiredBuffer = pointCloudFormat
-         ? { buffer: headBuf, view: new Uint8Array(headBuf), isShared: false }
--        : await acquireFileBuffer(file);
-+        : await acquireFileBuffer(file, metadataAbort.signal);
-+      if (isStale()) return;
-       // The one source buffer; ArrayBuffer-only APIs copy at their call site (ingest/sourceBuffers.ts).
-       let buffer: ArrayBuffer | SharedArrayBuffer = acquired.buffer;
-       const fileReadMs = performance.now() - fileReadStart;
-@@ -1272,7 +1332,7 @@ export function useIfcLoader() {
-       }
- 
-       // Native server eligibility excludes local-only fidelity modes and textured archives.
--      if (target.kind === 'primary' && format === 'ifc' && !mergeLayersAtLoad && !textureBitmaps && serverUploadsEnabled() && geometryKernel.serverEnabled) {
-+      if (primaryRequest && format === 'ifc' && !mergeLayersAtLoad && !textureBitmaps && serverUploadsEnabled() && geometryKernel.serverEnabled) {
-         if (!serverAttempted && await tryServer(buffer)) return;
-         // Server not available - continue with local WASM (no error logging needed)
-       }
-@@ -1340,6 +1400,8 @@ export function useIfcLoader() {
-       // `WorkerParser.isSupported()` checks COI, SAB and Worker availability.
-       // The parser's UTF-8 reader handles SAB-backed views in Firefox too.
-       const useParserWorker = WorkerParser.isSupported();
-+      const workerRequired = format === 'ifc';
-+      if (workerRequired && !useParserWorker) throw new Error('IFC loading requires browser worker support and cross-origin isolation.');
-       let sharedSource: SharedArrayBuffer | null = null;
-       if (useParserWorker) {
-         if (buffer instanceof SharedArrayBuffer) {
-@@ -1436,7 +1498,7 @@ export function useIfcLoader() {
-       const fastRun = geometryKernel.kind === 'exact' ? claimFastGeometry(file, geometryProcessor.meshingSettings(), { target: target.kind, sourceIsFile: loadedBufferByteLength === file.size }) : null;
-       const geometryWillEmitEntityIndex =
-         !fastRun && useParserWorker
--        && fileSizeMB >= ADAPTIVE_SYNC_THRESHOLD_MB && geometryKernel.kind === 'exact';
-+        && (workerRequired || fileSizeMB >= ADAPTIVE_SYNC_THRESHOLD_MB) && geometryKernel.kind === 'exact';
- 
-       const startDataModelParsing = () => {
-         if (metadataAbort.signal.aborted || isStale()) {
-@@ -1478,7 +1540,7 @@ export function useIfcLoader() {
- 
-         workerAttempt()
-           .catch((err) => {
--            if (metadataAbort.signal.aborted || isStale()) throw err;
-+            if (metadataAbort.signal.aborted || isStale() || workerRequired) throw err;
-             console.warn('[useIfc] Parser worker failed, falling back to main-thread parse:', err);
-             memoryAccounting.recordPhase({ phase: 'parser-worker-fallback' });
-             return runMainThreadParser();
-@@ -1594,7 +1656,7 @@ export function useIfcLoader() {
-         const geometryEvents = openGeometryEvents(geometryKernel, {
-           processor: geometryProcessor, view: geometryView, fileSizeMB, signal: geometryAbort.signal, stallPhaseHandle,
-           existingSab: sharedSource ?? undefined, sharedRtcOffset: target.kind === 'federated' ? target.sharedRtcOffset : undefined,
--          onEntityIndex: parserEntityIndexHandoff, sourceFingerprint, trace, modelId, activity, fastRun,
-+          onEntityIndex: parserEntityIndexHandoff, sourceFingerprint, trace, modelId, activity, fastRun, workerRequired,
-         });
-         const geometryIterator = geometryEvents[Symbol.asyncIterator]();
-         let geometryIteratorClosed = false;
-@@ -2163,7 +2225,8 @@ export function useIfcLoader() {
-       settleLoadUi();
-     } finally {
-       settleResumable?.(); primarySession?.settle(false);
--      if (target.kind === 'primary' && pendingPrimarySessionRef.current === sessionOwner) pendingPrimarySessionRef.current = null;
-+      stagedSupersession?.stop();
-+      if (primaryRequest && pendingPrimarySessionRef.current === sessionOwner) pendingPrimarySessionRef.current = null;
-       metadataAbort.abort();
-       // #1959: every exit releases its ownership; actual freeing still waits
-       // for the parser to stop using the raw handle (geometryHandleDisposal).
-diff --git a/apps/viewer/src/hooks/useIfcServer.ts b/apps/viewer/src/hooks/useIfcServer.ts
-index 0bc809a71c2439071d42696cad2c63b373fb2224..2750b80991b4ebb4803a562c6458bd94c3ccf4af 100644
---- a/apps/viewer/src/hooks/useIfcServer.ts
-+++ b/apps/viewer/src/hooks/useIfcServer.ts
-@@ -108,7 +108,7 @@ export function useIfcServer() {
-       const explicitlyConfigured = (processed && file.serverUrl !== undefined) || hasRuntimeProcessingServer();
-       const serverAvailable = processed
-         ? isServerReachable(serverUrl, undefined, explicitlyConfigured)
--        : await isServerAvailable(serverUrl, client, explicitlyConfigured);
-+        : await isServerAvailable(serverUrl, client, explicitlyConfigured, signal);
-       if (!serverAvailable) {
-         if (processed) throw new ProcessedModelUnavailable(serverUrl === '' ? 'no-server' : 'unreachable');
-         return false; // Silently fall back - caller handles logging
+       releaseCanceller(); // #1959: every exit releases its ownership; freeing waits for the parser's raw handle (geometryHandleDisposal)
+       try { appearanceLoad?.finishForModel(useViewerStore.getState().models.get(modelId)); }
+-      finally { oocSession.cleanup(() => geometryHandle?.parseSettled(), true); geometryHandle?.release(); const restore = target.kind === 'primary' ? planReplacedSceneRestore(replacedScene, { initialized, current: isCurrent(), cancelled, modelId, file, freed: Promise.all([options?.freedBefore, geometryHandle?.disposed]) }, (source, reopen, kept) => loadModel(source, reopen, { ...kept, workflowOwner: options?.workflowOwner })) : undefined;
++      finally { oocSession.cleanup(() => geometryHandle?.parseSettled(), true); geometryHandle?.release(); const restore = target.kind === 'primary' ? planReplacedSceneRestore(replacedScene, { initialized, current: isCurrent(), cancelled, userCancelled: activity.userCancelled, modelId, file, freed: Promise.all([options?.freedBefore, geometryHandle?.disposed]) }, (source, reopen, kept) => loadModel(source, reopen, { ...kept, workflowOwner: options?.workflowOwner })) : undefined;
+         if (target.kind === 'primary') discardPhantom(file, placeholderSourceFile); if (restore) void restore(); } // decided before discardPhantom drops the failed row; the restore defers itself, so this load's caller reads the failure first
+     }
+   }, [setLoading, setGeometryStreamingActive, setGeometryProgress, setMetadataProgress, setBoundedGeometryMode, registerModelOffset, upsertModel, updateModel, loadFederatedFromCache, setError, setProgress, setIfcDataStore, setGeometryResult, appendGeometryBatch, updateMeshColors, updateCoordinateInfo, loadFromCache, saveToCache, loadFromServer, revalidateServedCacheHit]);
 diff --git a/apps/viewer/src/utils/acquireFileBuffer.ts b/apps/viewer/src/utils/acquireFileBuffer.ts
-index 9632e5cd17d8cd05d3858cbac6a64fe352de8cf4..9123ea1991a2d8ee6c75b993ad0c07137dca4c92 100644
+index 6be677f39ec5eeae2932231376f43f1c797716d1..7e53749cd15ff954f181ebd90b69d7ac7fc63958 100644
 --- a/apps/viewer/src/utils/acquireFileBuffer.ts
 +++ b/apps/viewer/src/utils/acquireFileBuffer.ts
-@@ -68,14 +68,17 @@ function sharedArrayBufferAvailable(): boolean {
+@@ -60,14 +60,18 @@ function sharedArrayBufferAvailable(): boolean {
  export async function __acquireFileBufferWithThreshold(
    file: File,
    threshold: number,
@@ -394,13 +130,14 @@ index 9632e5cd17d8cd05d3858cbac6a64fe352de8cf4..9123ea1991a2d8ee6c75b993ad0c0713
      && typeof file.stream === 'function';
  
 -  if (!useSharedStream) {
-+  if (!useSharedStream && (!signal || typeof file.stream !== 'function')) {
++  // Trassia (0085): a large file is read in chunks even without a SAB, so a Cancel stops the read.
++  if (!useSharedStream && (!signal || file.size < threshold || typeof file.stream !== 'function')) {
      const buffer = await file.arrayBuffer();
 +    signal?.throwIfAborted();
      return {
        buffer,
        view: new Uint8Array(buffer),
-@@ -83,9 +86,12 @@ export async function __acquireFileBufferWithThreshold(
+@@ -75,9 +79,12 @@ export async function __acquireFileBufferWithThreshold(
      };
    }
  
@@ -415,7 +152,7 @@ index 9632e5cd17d8cd05d3858cbac6a64fe352de8cf4..9123ea1991a2d8ee6c75b993ad0c0713
    let offset = 0;
    let sinceYield = 0;
  
-@@ -94,13 +100,15 @@ export async function __acquireFileBufferWithThreshold(
+@@ -86,13 +93,15 @@ export async function __acquireFileBufferWithThreshold(
      // ArrayBuffer means peak memory is ~`fileSize` instead of `2 × fileSize`
      // at this entry point.
      while (true) {
@@ -434,7 +171,7 @@ index 9632e5cd17d8cd05d3858cbac6a64fe352de8cf4..9123ea1991a2d8ee6c75b993ad0c0713
          break;
        }
        view.set(value, offset);
-@@ -115,6 +123,7 @@ export async function __acquireFileBufferWithThreshold(
+@@ -107,6 +116,7 @@ export async function __acquireFileBufferWithThreshold(
        }
      }
    } finally {
@@ -442,15 +179,16 @@ index 9632e5cd17d8cd05d3858cbac6a64fe352de8cf4..9123ea1991a2d8ee6c75b993ad0c0713
      // releaseLock can throw if the reader is already closed/released by the
      // platform after a stream error. The lock is gone either way, so cleanup
      // is safe to swallow here. (CR feedback on #627.)
-@@ -124,16 +133,16 @@ export async function __acquireFileBufferWithThreshold(
-   // Validate we read the expected number of bytes. A short read indicates
-   // the file shrank mid-load; surface it loudly so callers don't silently
-   // process a truncated buffer.
+@@ -115,17 +125,17 @@ export async function __acquireFileBufferWithThreshold(
+ 
+   // Early EOF leaves the buffer incomplete. Use the same read error as the
+   // browser so the loader can tell the user to reopen the file.
 -  if (offset !== sab.byteLength) {
 +  if (offset !== buffer.byteLength) {
-     throw new Error(
+     throw new DOMException(
 -      `acquireFileBuffer: short read for ${file.name} (got ${offset} of ${sab.byteLength} bytes)`,
 +      `acquireFileBuffer: short read for ${file.name} (got ${offset} of ${buffer.byteLength} bytes)`,
+       'NotReadableError',
      );
    }
  
@@ -463,71 +201,15 @@ index 9632e5cd17d8cd05d3858cbac6a64fe352de8cf4..9123ea1991a2d8ee6c75b993ad0c0713
    };
  }
  
-@@ -142,9 +151,9 @@ export async function __acquireFileBufferWithThreshold(
-  * `SharedArrayBuffer` for files ≥ `STREAM_SAB_THRESHOLD` when SAB is
-  * available, otherwise falls back to `await file.arrayBuffer()`.
+@@ -136,9 +146,9 @@ export async function __acquireFileBufferWithThreshold(
+  * Pass `allowShared: false` for JSON (IFCX): decoding a SAB-backed view
+  * needs a full-file scratch copy on top of the string (#647).
   */
--export async function acquireFileBuffer(file: File): Promise<AcquiredBuffer> {
-+export async function acquireFileBuffer(file: File, signal?: AbortSignal): Promise<AcquiredBuffer> {
+-export async function acquireFileBuffer(file: File, allowShared = true): Promise<AcquiredBuffer> {
++export async function acquireFileBuffer(file: File, allowShared = true, signal?: AbortSignal): Promise<AcquiredBuffer> {
    // Lazy import keeps Node-based test runs out of the Vite `import.meta.env`
    // path that `ifcConfig` evaluates at module-load time.
    const { STREAM_SAB_THRESHOLD } = await import('./ifcConfig.js');
--  return __acquireFileBufferWithThreshold(file, STREAM_SAB_THRESHOLD);
-+  return __acquireFileBufferWithThreshold(file, STREAM_SAB_THRESHOLD, signal);
+-  return __acquireFileBufferWithThreshold(file, allowShared ? STREAM_SAB_THRESHOLD : Number.POSITIVE_INFINITY);
++  return __acquireFileBufferWithThreshold(file, allowShared ? STREAM_SAB_THRESHOLD : Number.POSITIVE_INFINITY, signal);
  }
-diff --git a/packages/geometry/src/index.ts b/packages/geometry/src/index.ts
-index 5f2e1d14d153067b56a6d0c96067838ddc9d06ff..4144852e8be047e55608823aca638f4b99f7f241 100644
---- a/packages/geometry/src/index.ts
-+++ b/packages/geometry/src/index.ts
-@@ -824,6 +824,8 @@ export class GeometryProcessor {
-       workerCountOverride?: number;
-       /** Terminates the parallel worker pool; see `ProcessParallelOptions.signal` (#4884). */
-       signal?: AbortSignal;
-+      /** Keep cancel available during tessellation, even with only one core. */
-+      workerRequired?: boolean;
-       /** Opt in to hung-call recovery on the parallel path (#4884). */
-       hungJobTimeoutMs?: number;
-       /** See `ProcessParallelOptions.stallPhaseHandle` (#4902); parallel path only. */
-@@ -885,7 +887,9 @@ export class GeometryProcessor {
-       yield { type: 'complete', totalMeshes: allMeshes.length, coordinateInfo, ...omittedTypeRecordsField(omittedTypeRecords) };
-     } else {
-       // Large files: parallel or streaming
--      const useParallel = canRunWorkerPool();
-+      const useParallel = canRunWorkerPool(options.workerRequired);
-+
-+      if (!useParallel && options.workerRequired) throw new Error('IFC geometry worker is unavailable');
- 
-       if (useParallel) {
-         yield* this.processParallel(
-diff --git a/packages/geometry/src/worker-count.ts b/packages/geometry/src/worker-count.ts
-index 725993ce9cbd2eb3199863dd04ff1661df2ffcc4..5bde421eef34408f68b9b7cf0e9fe1fefb1e5739 100644
---- a/packages/geometry/src/worker-count.ts
-+++ b/packages/geometry/src/worker-count.ts
-@@ -243,9 +243,9 @@ export function planLoadWorkerCount(fileSizeMB: number, workerCountOverride?: nu
- }
- 
- /** Whether this environment can run the geometry worker pool at all: shared memory, workers and more than one core. */
--export function canRunWorkerPool(): boolean {
-+export function canRunWorkerPool(allowSingleCore = false): boolean {
-   return typeof SharedArrayBuffer !== 'undefined'
-     && typeof Worker !== 'undefined'
-     && typeof navigator !== 'undefined'
--    && (navigator.hardwareConcurrency ?? 1) > 1;
-+    && (allowSingleCore || (navigator.hardwareConcurrency ?? 1) > 1);
- }
-diff --git a/packages/server-client/src/client.ts b/packages/server-client/src/client.ts
-index 080253270e96788ddb2156b7f99a64f1a62f526e..917e3f629a85c4cea95e5fdb56dcd20f84f3db32 100644
---- a/packages/server-client/src/client.ts
-+++ b/packages/server-client/src/client.ts
-@@ -121,9 +121,9 @@ export class IfcServerClient {
-    *
-    * @returns Health status
-    */
--  async health(): Promise<HealthResponse> {
-+  async health(options?: Pick<ParseRequestOptions, 'signal'>): Promise<HealthResponse> {
-     const response = await fetch(`${this.baseUrl}/api/v1/health`, {
--      signal: AbortSignal.timeout(this.timeout),
-+      signal: parseRequestSignal(options?.signal, this.timeout),
-     });
- 
-     if (!response.ok) {

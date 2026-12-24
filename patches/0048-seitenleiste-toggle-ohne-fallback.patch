@@ -1,10 +1,10 @@
 diff --git a/apps/viewer/src/hooks/usePanelControls.ts b/apps/viewer/src/hooks/usePanelControls.ts
-index 860f87990ef2e098037c2416165c23af45b6efcd..dcdf433439df396f37a32c59e3230ba16ba11ac9 100644
+index ba5026f59b434d7becb49117d0d78162b669f284..81b259912b21e4292f85b0fde2f886f78fb883c3 100644
 --- a/apps/viewer/src/hooks/usePanelControls.ts
 +++ b/apps/viewer/src/hooks/usePanelControls.ts
-@@ -192,6 +192,17 @@ export function usePanelControls(): PanelControls {
-     useViewerStore.getState().closeFloatingPanel(id);
-     closePanelWindow(id);
+@@ -203,6 +203,17 @@ export function usePanelControls(): PanelControls {
+     // (the phone sheet, a floating window) stops it like the panel's own X.
+     if (id === 'render') stopPhotorealLazily();
      if (isAnalysisPanel(id)) setDockedVisible(id, false);
 +    // Trassia (Paket SEITENLEISTE, Tester-Blocker B-1): ein Seitenpanel OHNE
 +    // eigenes Sichtbarkeits-Flag (Zones, Trassia-Panels drape/kubatur/
@@ -21,10 +21,10 @@ index 860f87990ef2e098037c2416165c23af45b6efcd..dcdf433439df396f37a32c59e3230ba1
  
    const dockPanel = useCallback((id: WorkspacePanelId) => openInHome(id), [openInHome]);
 diff --git a/apps/viewer/src/store/createViewerActions.ts b/apps/viewer/src/store/createViewerActions.ts
-index d34c4528b869506cfc495cd19a8d5057d20a67e2..61b456484c087364ded5f8a0c62cdff686b1a8ac 100644
+index 67027f2160e041c5e563de01da4d08e1ff79672d..db33cab50a41e20f47347168cd6c4c84da357dc5 100644
 --- a/apps/viewer/src/store/createViewerActions.ts
 +++ b/apps/viewer/src/store/createViewerActions.ts
-@@ -239,7 +239,10 @@ export const createViewerActions: StateCreator<ViewerState, [], [], ViewerAction
+@@ -244,7 +244,10 @@ export const createViewerActions: StateCreator<ViewerState, [], [], ViewerAction
      const isActive = s.sidebarActivePanel === panel
        && !s.floatingPanels.some((p) => p.id === panel)
        && !s.poppedOutIds.includes(panel);

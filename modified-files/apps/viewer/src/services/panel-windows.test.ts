@@ -49,6 +49,7 @@ function fakeWindow() {
       title: '',
       documentElement: {
         className: '',
+        dataset: {} as Record<string, string>,
         style: {
           props: {} as Record<string, string>,
           setProperty(name: string, value: string) { this.props[name] = value; },
@@ -220,7 +221,10 @@ describe('panel-windows', () => {
     await openPanelWindow('bcf');
     openedWindows[0].close(); // simulate the child window having been closed out-of-band
 
-    syncPanelWindowsTheme('dark');
+    const previousClass = document.documentElement.className;
+    document.documentElement.className = 'dark';
+    syncPanelWindowsTheme();
+    document.documentElement.className = previousClass;
 
     assert.equal(
       (openedWindows[1].document as unknown as { documentElement: { className: string } }).documentElement
@@ -240,7 +244,7 @@ describe('panel-windows', () => {
     document.documentElement.style.setProperty('--overlay-clash-a', '#e0af68');
     document.documentElement.style.setProperty('--unrelated', 'red');
     try {
-      syncPanelWindowsTheme('dark');
+      syncPanelWindowsTheme();
       const props = (openedWindows[0].document as unknown as {
         documentElement: { style: { props: Record<string, string> } };
       }).documentElement.style.props;

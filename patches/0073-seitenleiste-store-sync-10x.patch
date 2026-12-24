@@ -1,5 +1,5 @@
 diff --git a/apps/viewer/src/store/store-sync.ts b/apps/viewer/src/store/store-sync.ts
-index f1d44cd06a722c3f6d3867e4dfdc1f8b681d9b0d..b14b367c95d66fc48ba5dd1227d30db497e0a5df 100644
+index 4f58f206d50590a4f134911779deb9da309cee4f..041112c6f9a357fddcd7599857365bbb71faa6c5 100644
 --- a/apps/viewer/src/store/store-sync.ts
 +++ b/apps/viewer/src/store/store-sync.ts
 @@ -28,6 +28,8 @@ export function nextOpenSidebarPanel(state: ViewerState, isOff: (id: WorkspacePa

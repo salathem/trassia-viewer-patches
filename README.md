@@ -7,7 +7,33 @@ modified** in its deployment of the IFC-Lite viewer application
 It exists to satisfy the source-availability obligation of the MPL 2.0 (§3.2) for the
 executable form served at https://viewer.trassia.com.
 
-## Current source offer — IFC-Lite 13.1.0
+## Current source offer — IFC-Lite 19.0.0
+
+The 91 numbered patches in `patches/` apply in order to IFC-Lite upstream commit
+`e1675148569ae8d6ceb536ccae5193215bf92b73` (tag `@ifc-lite/wasm@19.0.0`, viewer 7.9.0).
+The files in `modified-files/` contain the full resulting text of every patch target.
+`LICENSE` contains the unchanged Mozilla Public License 2.0.
+
+Changes against the previous offer: `0100`–`0105` are no longer applied, they were
+backports that upstream now contains. `0096` is reduced to one check (a wheel event that
+was already handled does not zoom again), because upstream now anchors zoom and pan at the
+surface under the pointer. `0085` keeps the abort signal and restores the previous model
+after the user cancels a replacement; upstream itself restores it only after a failed load. `0041` additionally hides the new
+placement globe and the Cesium ion terrain, both of which need third-party services.
+`0112` is new: the upstream offline service worker is only registered with `?sw=1`.
+`0113` is new: it keeps the DXF code of `drawing-2d` out of the startup bundle.
+The other patches keep their described purpose; many moved to the files into which
+upstream split the originals (loading in `hooks/ingest/`, panels in `lib/panels/`,
+drawing export in `hooks/drawingExport*.ts`).
+
+Upstream removed `min-distance.ts` and `min-distance.test.ts` from
+`apps/viewer/src/components/viewer/tools/measure-modes/`. This deployment keeps both under
+`apps/viewer/src/lib/ch/`. They remain under the MPL-2.0; the only difference to the text
+in the upstream commit named in the next section is a two-line comment on their origin.
+
+## Previous source offer — IFC-Lite 13.1.0
+
+Its original files are available at commit `33ce280`.
 
 The 95 numbered patches in `patches/` apply in order to IFC-Lite upstream commit
 `1d53ce243af25c7144c1fdb9bac45eea31c434ed` (tag `@ifc-lite/wasm@13.1.0`).

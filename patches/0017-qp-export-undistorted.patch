@@ -1,30 +1,30 @@
 diff --git a/apps/viewer/src/hooks/useDrawingExport.ts b/apps/viewer/src/hooks/useDrawingExport.ts
-index 6f45aa10516533e65472b37e3814c19696c9fab6..23238cbeca1d247e468c20f324241e26f0579164 100644
+index e92536052e2048021dc673b68768f5f94cbb2a4c..82741896cdf49de396b40a65549b8a209ec22b16 100644
 --- a/apps/viewer/src/hooks/useDrawingExport.ts
 +++ b/apps/viewer/src/hooks/useDrawingExport.ts
-@@ -7,6 +7,7 @@ import { resolvedElementTags, elementTagsSvg } from '@/lib/drawing/element-tags'
- import { escapeTagXml as escapeXml, elementTagsDxf, drawElementTagsPdf } from '@/lib/drawing/element-tag-export';
- import { buildDxfUnderlaySvg, drawDxfUnderlaysPdf, mappedDxfUnderlayOptions } from '@/lib/export/drawing-vector-underlays';
- import { drawingReferenceSvg, snapshotDrawingReferences, rasterizeReferenceLayer } from '@/lib/export/drawing-raster-references';
+@@ -6,6 +6,7 @@ import { useMemo } from 'react';
+ import { elementTagsDxf } from '@/lib/drawing/element-tag-export';
+ import { markupsDxf, type DrawingMarkups } from '@/lib/export/drawing-markups-dxf';
+ import { mappedDxfUnderlayOptions } from '@/lib/export/drawing-vector-underlays';
 +import { chQpUndistorted } from '@/lib/ch/qp-corridor';
  import type React from 'react';
  import { posthog, trackExportCompleted } from '@/lib/analytics';
  import { downloadFile, sanitizeFilename } from '@/lib/export/download';
-@@ -149,7 +150,7 @@ export interface UseDrawingExportResult {
+@@ -108,7 +109,7 @@ export interface UseDrawingExportResult {
  }
  
  export function createDrawingExport({
 -  drawing,
 +  drawing: displayDrawing,
+   sourceDrawing = drawing,
+   placementDrawing,
    displayOptions,
-   sectionPlane,
-   activePresetId,
-@@ -168,6 +169,8 @@ export function createDrawingExport({
+@@ -129,6 +130,8 @@ export function createDrawingExport({
    isPinned = false,
    cachedSheetTransformRef,
  }: UseDrawingExportParams, services: { t: UseTranslationResult['t']; dimensionGraphicsAt: ExportDimensionGraphics; warn?: (message: string) => void }): UseDrawingExportResult {
 +  // Screen exaggeration is excluded from SVG, DXF and PDF artefacts.
 +  const drawing = chQpUndistorted(displayDrawing);
-   const { t, dimensionGraphicsAt } = services;
+   const { t } = services;
    // Georef inputs for the DXF export (PR #1871 review, P1): placement edits
    // applied in CesiumPlacementEditor live in `georefMutations` (per model

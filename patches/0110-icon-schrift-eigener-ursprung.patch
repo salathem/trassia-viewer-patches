@@ -1,8 +1,8 @@
 diff --git a/apps/viewer/src/lib/features/gates.test.tsx b/apps/viewer/src/lib/features/gates.test.tsx
-index 18aae297d1faee92f12bbbeda6b2240e585d7381..cdeb8872228dcd3fca110971985c5742313dd836 100644
+index 35181ee1f74decd1f3a08aa328df984d14266ae2..566b0aeac33e66be9472a107d0357a196a8872b4 100644
 --- a/apps/viewer/src/lib/features/gates.test.tsx
 +++ b/apps/viewer/src/lib/features/gates.test.tsx
-@@ -443,12 +443,12 @@ describe('files, editing, AI, collaboration, export and help switched off', () =
+@@ -463,12 +463,12 @@ describe('files, editing, AI, collaboration, export and help switched off', () =
      const page = document.implementation.createHTMLDocument('font');
      resetFeaturesForTest({ default: 'all', disable: ['privacy.third-party'] });
      linkIconFont(page);

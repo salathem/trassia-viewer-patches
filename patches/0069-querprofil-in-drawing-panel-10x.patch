@@ -1,9 +1,9 @@
 diff --git a/apps/viewer/src/components/viewer/drawing/DrawingCanvasView.tsx b/apps/viewer/src/components/viewer/drawing/DrawingCanvasView.tsx
-index 8003882c688a493b4bb42fc25a85dbdaecfd7223..311a434e54b6deb08661b7e64ba9a2dda62a651e 100644
+index 111078b6c9092a5bdf75bbae9b2b1f1344c83878..89e07f6f57e69a343ee45377957f41e103bf8f63 100644
 --- a/apps/viewer/src/components/viewer/drawing/DrawingCanvasView.tsx
 +++ b/apps/viewer/src/components/viewer/drawing/DrawingCanvasView.tsx
-@@ -15,9 +15,17 @@ import { Drawing2DCanvas } from '../Drawing2DCanvas';
- import { TextAnnotationEditor } from '../TextAnnotationEditor';
+@@ -18,9 +18,17 @@ import { TextAnnotationEditor } from '../TextAnnotationEditor';
+ import { withDimensionLabels } from './drawDimensions2D';
  import type { DrawingViewModel } from './useDrawingViewModel';
  import type { DrawingLayers } from './useDrawingLayers';
 +// Trassia overlay (not upstream) — Querprofil: Beschriftungsstreifen (Achse,
@@ -20,7 +20,7 @@ index 8003882c688a493b4bb42fc25a85dbdaecfd7223..311a434e54b6deb08661b7e64ba9a2dd
    const { drawing, status, drawnPlane, viewTransform, displayOptions } = vm;
    // Dimensions count as content: on an empty cut, saved ones from another cut
    // still show dimmed, and one being placed shows its points and preview.
-@@ -35,6 +43,14 @@ export function DrawingCanvasView({ vm, layers }: { vm: DrawingViewModel; layers
+@@ -41,6 +49,14 @@ export function DrawingCanvasView({ vm, layers }: { vm: DrawingViewModel; layers
        className={`relative min-h-0 flex-1 overflow-hidden bg-paper ${vm.cursorClass}`}
        {...vm.canvasMouseHandlers}
      >
@@ -35,7 +35,7 @@ index 8003882c688a493b4bb42fc25a85dbdaecfd7223..311a434e54b6deb08661b7e64ba9a2dd
        {status === 'generating' && (
          <div className="absolute inset-0 flex flex-col items-center justify-center bg-background/80">
            <Spinner className="mb-4 h-8 w-8 text-primary" />
-@@ -97,6 +113,10 @@ export function DrawingCanvasView({ vm, layers }: { vm: DrawingViewModel; layers
+@@ -103,6 +119,10 @@ export function DrawingCanvasView({ vm, layers }: { vm: DrawingViewModel; layers
            scanOutline={displayOptions.showScanSection ? layers.scanSectionLayer.outline?.rings : undefined}
            unitDisplayOverrides={vm.unitDisplayOverrides}
            paperTheme={vm.paperTheme}
@@ -47,7 +47,7 @@ index 8003882c688a493b4bb42fc25a85dbdaecfd7223..311a434e54b6deb08661b7e64ba9a2dd
        )}
  
 diff --git a/apps/viewer/src/components/viewer/drawing/DrawingToolbar.tsx b/apps/viewer/src/components/viewer/drawing/DrawingToolbar.tsx
-index a33756e1662acce21c393c96ef04c2cc0e55cec2..71ad8406aeb7fcfcd484e1b484ddc3844ea9a980 100644
+index 5ab14cb62d0ff97b69b20345db41cbe0929b721b..0fc6eb53e573735c34dae976c98183d9b3aac9e6 100644
 --- a/apps/viewer/src/components/viewer/drawing/DrawingToolbar.tsx
 +++ b/apps/viewer/src/components/viewer/drawing/DrawingToolbar.tsx
 @@ -21,6 +21,8 @@ import { useTranslation } from '@/i18n';

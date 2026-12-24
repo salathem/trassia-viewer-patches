@@ -1,21 +1,21 @@
-diff --git a/apps/viewer/src/components/viewer/PropertiesPanel.tsx b/apps/viewer/src/components/viewer/PropertiesPanel.tsx
-index fae68dcc24a5b8bbdb7633b2703cf2397bc85a5c..e2b2bd67fc48ab4181220ff55eb577a4d7aa8d77 100644
---- a/apps/viewer/src/components/viewer/PropertiesPanel.tsx
-+++ b/apps/viewer/src/components/viewer/PropertiesPanel.tsx
-@@ -35,6 +35,8 @@ import type { ZoneSet } from '@/lib/zones';
- import { effectiveMaterials, effectiveMaterialProperties } from './properties/effectiveMaterials';
- import { useInheritedTypeQuantities } from './properties/useInheritedTypeQuantities';
- import { useCurrentProjectUnits } from './properties/useCurrentProjectUnits';
+diff --git a/apps/viewer/src/components/viewer/properties/PropertiesOverviewSections.tsx b/apps/viewer/src/components/viewer/properties/PropertiesOverviewSections.tsx
+index 985af596769d37b384b718bef1047c20f90eb7d1..1df5dbe2647f39a8595ba35ab3701fc31547f0e7 100644
+--- a/apps/viewer/src/components/viewer/properties/PropertiesOverviewSections.tsx
++++ b/apps/viewer/src/components/viewer/properties/PropertiesOverviewSections.tsx
+@@ -10,6 +10,8 @@ import { EmptyState } from '@/components/ui/empty-state';
+ import type { EntityRef, FederatedModel } from '@/store/types';
+ import { useViewerStore } from '@/store';
+ import { useTranslation } from '@/i18n';
 +// Trassia overlay — Mappen-Uebersicht im leeren Zustand (TODO 29).
-+import { ChMappenUebersicht } from './ChMappenUebersicht';
- import { renderToWorldViewer } from './tools/measure-modes/coordinates';
- import { viewerToIfcAxes } from '@/lib/geo/coordinate-frame';
- import { getEffectiveGeoreference } from '@/lib/geo/effective-georef';
-@@ -1158,6 +1160,7 @@ export function PropertiesPanel() {
-         <EmptyState
-           className="flex-1 bg-card"
-           icon={<MousePointer2 className="size-8" />}
-+          action={<ChMappenUebersicht />}
-           title={t('properties.panel.emptyTitle')}
-           description={models.size > 1 ? t('properties.panel.emptyHintMultiModel') : t('properties.panel.emptyHintSingleModel')}
-         />
++import { ChMappenUebersicht } from '../ChMappenUebersicht';
+ import { ZoneVolumeBreakdown } from '../ZoneVolumeBreakdown';
+ import { ModelMetadataPanel } from './ModelMetadataPanel';
+ import { PersistentCollapsible } from './PersistentCollapsible';
+@@ -64,6 +66,7 @@ export function PropertiesEmptyOrModelView({
+       <EmptyState
+         className="flex-1 bg-card"
+         icon={<MousePointer2 className="size-8" />}
++        action={<ChMappenUebersicht />}
+         title={t('properties.panel.emptyTitle')}
+         description={models.size > 1 ? t('properties.panel.emptyHintMultiModel') : t('properties.panel.emptyHintSingleModel')}
+       />

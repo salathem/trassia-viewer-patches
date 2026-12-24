@@ -1,18 +1,18 @@
 diff --git a/apps/viewer/src/components/viewer/Drawing2DCanvas.tsx b/apps/viewer/src/components/viewer/Drawing2DCanvas.tsx
-index b7558a418279ae617bba8bd5e07ff813fab63f62..3cfc317ef45118c4b3e5969caf1b57d984e08e55 100644
+index 804751c98e9c0ae65ed3c3804d1be912420e4ada..ed55db381470627ed98698792a5830e290a1d044 100644
 --- a/apps/viewer/src/components/viewer/Drawing2DCanvas.tsx
 +++ b/apps/viewer/src/components/viewer/Drawing2DCanvas.tsx
-@@ -28,6 +28,9 @@ import { type CachedSheetTransform } from '@/lib/drawing/sheet-geometry-key';
+@@ -25,6 +25,9 @@ import { type CachedSheetTransform } from '@/lib/drawing/sheet-geometry-key';
  // Trassia overlay (not upstream) — Paket P3-NP: Bemassung zwischen Bruchkanten.
  import { chNpLayout, chNpZeichnen, type ChNpFarben } from '@/lib/ch/np/np-zeichnen';
  
 +import { ChDrawingRectPointer } from './ChZeichnungAusschnitt';
 +import { chDrawingYFactor, type ChDrawingProjection } from '@/lib/ch/zeichnung-ausschnitt';
 +import { chQpUndistorted } from '@/lib/ch/qp-corridor';
- import { resolveSheetTransform } from '@/lib/drawing/sheet-transform';
+ import { resolveSheetTransform, sheetBoundsForDrawing } from '@/lib/drawing/sheet-transform';
+ import { sheetNorthArrow } from '@/lib/drawing/sheet-north-arrow';
  import { useDrawingElementPropertiesLookup } from '@/hooks/useDrawingElementPropertiesLookup';
- import { markActiveDrawingCanvasRendered, registerActiveDrawingCanvas } from '@/lib/drawing/active-canvas-snapshot';
-@@ -295,6 +298,25 @@ export function Drawing2DCanvas({
+@@ -164,6 +167,24 @@ export function Drawing2DCanvas({
    chNpHerkunft,
    paperTheme = DEFAULT_PAPER_THEME,
  }: Drawing2DCanvasProps): React.ReactElement {
@@ -21,8 +21,7 @@ index b7558a418279ae617bba8bd5e07ff813fab63f62..3cfc317ef45118c4b3e5969caf1b57d9
 +    const factor = chDrawingYFactor(drawing.bounds, chQpUndistorted(drawing).bounds);
 +    if (sheetEnabled && activeSheet) {
 +      const resolved = resolveSheetTransform({ sheet: activeSheet,
-+        drawingBounds: { minX: drawing.bounds.min.x, minY: drawing.bounds.min.y,
-+          maxX: drawing.bounds.max.x, maxY: drawing.bounds.max.y },
++        drawingBounds: sheetBoundsForDrawing(drawing), levelMarkers: drawing.levelMarkers,
 +        axis: sectionAxis, isPinned: Boolean(isPinned), cached: cachedSheetTransformRef?.current });
 +      const dt = resolved.transform;
 +      return { x: dt.translateX * transform.scale + transform.x,
@@ -38,8 +37,8 @@ index b7558a418279ae617bba8bd5e07ff813fab63f62..3cfc317ef45118c4b3e5969caf1b57d9
    const referenceImages = useReferenceImagesForDrawing(drawing.config.plane);
    const canvasRef = useRef<HTMLCanvasElement>(null);
    const [canvasSize, setCanvasSize] = useState({ width: 0, height: 0 });
-@@ -1649,10 +1671,9 @@ export function Drawing2DCanvas({
-   }, [chNpMarken, chNpBemassungen, chNpKlassenLabel, chNpHerkunft, referenceImages, drawing, snapshotSourceDrawing, transform, showHiddenLines, canvasSize, overrideEngine, overridesEnabled, getElementProperties, entityColorMap, useIfcMaterials, measureMode, measureStart, measureCurrent, measureResults, measureSnapPoint, sheetEnabled, activeSheet, sectionAxis, isPinned, annotation2DActiveTool, annotation2DCursorPos, polygonAreaPoints, polygonAreaResults, textAnnotations, textAnnotationEditing, cloudAnnotationPoints, cloudAnnotations, selectedAnnotation, dimensionScene, ifcAnnotationLines, ifcAnnotationTexts, ifcAnnotationFills, dxfUnderlays, scanPoints, scanOpacity, scanOutline, unitDisplayOverrides, paperTheme]);
+@@ -384,10 +405,9 @@ export function Drawing2DCanvas({
+   ]);
  
    return (
 -    <canvas

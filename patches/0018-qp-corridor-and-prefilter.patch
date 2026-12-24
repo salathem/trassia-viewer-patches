@@ -1,60 +1,112 @@
+diff --git a/apps/viewer/src/hooks/drawingSectionSetup.ts b/apps/viewer/src/hooks/drawingSectionSetup.ts
+index 1ff54ea2a0839ee574871f4318e0b395ead16cfd..9de7ca5e5e739a24006c3b53fb7c4fe83fad6b29 100644
+--- a/apps/viewer/src/hooks/drawingSectionSetup.ts
++++ b/apps/viewer/src/hooks/drawingSectionSetup.ts
+@@ -32,6 +32,7 @@ import { createMeshOutlineProvider, type MeshOutline2dFn } from './meshOutlinePr
+ import { assertInstancedReady } from '@/lib/drawing/drawing-instanced-presence';
+ import { getGlobalRenderer } from '@/lib/renderer-ref';
+ import { composeHybridDrawing } from './drawingHybridCompose.js';
++import { chCorridorDrawingSource } from '@/lib/ch/qp-prefilter';
+ 
+ type LiveDrawingGeometry = Awaited<ReturnType<(typeof import('@/lib/drawing/drawing-geometry-context'))['liveDrawingGeometry']>>;
+ import type {
+@@ -231,6 +232,8 @@ export async function executeDrawingCutAndOverlays(params: {
+   axis: 'x' | 'y' | 'z';
+   position: number;
+   sectionPlane: DrawingSectionPlaneInput;
++  /** Trassia: plan rectangle of the cross-section corridor; `null` cuts everything. */
++  chCorridor: Parameters<typeof chCorridorDrawingSource>[1];
+   keep: Parameters<LiveDrawingGeometry['source']>[0];
+   projectionOn: boolean;
+   projectionProfiles: ProfileEntry[];
+@@ -249,7 +252,7 @@ export async function executeDrawingCutAndOverlays(params: {
+   drawingWithGrid: (typeof import('@/lib/drawing/drawing-with-grid'))['drawingWithGrid'];
+ }) {
+   const {
+-    generator, geometry, geometryResult, config, axis, position, sectionPlane, keep,
++    generator, geometry, geometryResult, config, axis, position, sectionPlane, chCorridor, keep,
+     projectionOn, projectionProfiles, symbolicLines, entitiesWithSymbols, inAnnotationSlab,
+     annotationInPlan, toGlobal, combinedHiddenIds, symbolicStore, ifcDataStore,
+     instancedAtStart, signal, isCurrent, onProgress, drawingWithGrid,
+@@ -265,7 +268,7 @@ export async function executeDrawingCutAndOverlays(params: {
+   const symbolEntityIds = new Set<number>();
+   for (const id of entitiesWithSymbols) symbolEntityIds.add(toGlobal(id));
+   const result = drawingWithMaterialLayerFills(await generator.generateFromSource(
+-    planSymbols.tee(geometry.source(keep, { instanced: true })),
++    planSymbols.tee(chCorridorDrawingSource(geometry.source(keep, { instanced: true }), chCorridor)),
+     config,
+     {
+       // Always classify projection occlusion; Hidden Lines only controls render/export (#6615).
+diff --git a/apps/viewer/src/hooks/useDrawingExport.ts b/apps/viewer/src/hooks/useDrawingExport.ts
+index 82741896cdf49de396b40a65549b8a209ec22b16..1d4f2161f0be16b44fb599c513fc7230a2808d81 100644
+--- a/apps/viewer/src/hooks/useDrawingExport.ts
++++ b/apps/viewer/src/hooks/useDrawingExport.ts
+@@ -110,7 +110,7 @@ export interface UseDrawingExportResult {
+ 
+ export function createDrawingExport({
+   drawing: displayDrawing,
+-  sourceDrawing = drawing,
++  sourceDrawing = displayDrawing,
+   placementDrawing,
+   displayOptions,
+   sectionPlane,
 diff --git a/apps/viewer/src/hooks/useDrawingGeneration.ts b/apps/viewer/src/hooks/useDrawingGeneration.ts
-index 1fb4f2e78a1d8baa76aec3a1250b4f3ff5bbab9a..588aee8b997cc1ff233d68ddea37363065186648 100644
+index bc051330a9dbaf9e943099780181572b4958590e..b55f9f7ae9b38142ba112ae8ccca93fea2ffc714 100644
 --- a/apps/viewer/src/hooks/useDrawingGeneration.ts
 +++ b/apps/viewer/src/hooks/useDrawingGeneration.ts
-@@ -144,6 +144,9 @@ interface UseDrawingGenerationResult {
-   isRegenerating: boolean;
- }
- 
-+import { chQpShapeDrawing, useChQpView } from '@/lib/ch/qp-corridor';
-+import { corridorPlanRect, chCorridorDrawingSource } from '@/lib/ch/qp-prefilter';
-+
- export function useDrawingGeneration({
-   geometryResult,
-   ifcDataStore,
-@@ -164,6 +167,7 @@ export function useDrawingGeneration({
+@@ -42,6 +42,8 @@ import {
+   useInstancedDrawingRevision,
+ } from '@/lib/drawing/drawing-instanced-presence';
+ import { getGlobalRenderer } from '@/lib/renderer-ref';
++import { chQpSymboleFormen, useChQpView } from '@/lib/ch/qp-corridor';
++import { corridorPlanRect } from '@/lib/ch/qp-prefilter';
+ import {
+   resolveCachedSymbolicLines,
+   type DrawingProfileCacheEntry,
+@@ -86,6 +88,7 @@ export function useDrawingGeneration({
  }: UseDrawingGenerationParams): UseDrawingGenerationResult {
    const structuralViewMode = useViewerStore((s) => s.structuralViewMode);
    const retypedClasses = useRetypedClasses();
 +  const chQp = useChQpView();
-   // Subscribe to all provenance channels so pending → standalone/explicit retriggers the drawing.
-   const { context: drawingRtcContext, key: drawingRtcContextKey } =
-     useDrawingRtcContext(ifcDataStore);
-@@ -559,8 +563,11 @@ export function useDrawingGeneration({
+   const materialMutationKey = useMaterialJoinMutationKey((ifcDataStore as IfcDataStore | null) ?? null);
+   const publishDrawingWithPlanSymbols = usePlanOpeningMetadataSync(drawing, setDrawing);
+   const symbolicStore = useViewerStore((s) => {
+@@ -259,7 +262,11 @@ export function useDrawingGeneration({
+         ? profiles.filter((p) => isModelViewExpressId(p.expressId) && keep(p)) : profiles;
  
-       // GPU-instanced occurrences are cut like flat geometry, one entity (or
-       // one bounded read-back group) at a time; they were missing before.
-+      const corridor = chQp.halfWidthM !== null && sectionPlane.custom
-+        ? corridorPlanRect(sectionPlane.custom.pickedAt, sectionPlane.custom.normal, chQp.halfWidthM)
-+        : null;
-       const result = drawingWithMaterialLayerFills(await generator.generateFromSource(
--        geometry.source(keep, { instanced: true }),
-+        chCorridorDrawingSource(geometry.source(keep, { instanced: true }), corridor),
-         config,
-         {
-           // Always classify projection occlusion. Hidden Lines controls whether
-@@ -833,6 +840,7 @@ export function useDrawingGeneration({
+       const generated = await executeDrawingCutAndOverlays({
+-        generator, geometry, geometryResult, config, axis, position, sectionPlane, keep,
++        generator, geometry, geometryResult, config, axis, position, sectionPlane,
++        chCorridor: chQp.halfWidthM !== null && sectionPlane.custom
++          ? corridorPlanRect(sectionPlane.custom.pickedAt, sectionPlane.custom.normal, chQp.halfWidthM)
++          : null,
++        keep,
+         projectionOn, projectionProfiles, symbolicLines, entitiesWithSymbols, inAnnotationSlab,
+         annotationInPlan, toGlobal, combinedHiddenIds, symbolicStore, ifcDataStore,
+         instancedAtStart, signal, isCurrent, onProgress: progressCallback, drawingWithGrid,
+@@ -267,7 +274,7 @@ export function useDrawingGeneration({
+       if (!generated || !isCurrent()) return;
+       assertInstancedReady(useViewerStore.getState(), getGlobalRenderer(), instancedAtStart);
+       publishDrawingWithPlanSymbols(
+-        generated.drawing, generated.planSymbols,
++        generated.drawing, chQpSymboleFormen(generated.planSymbols, chQp, Boolean(sectionPlane.custom)),
+         { store: symbolicStore, entities: generated.authoredSymbols }, sectionPlane, recordTrueNorth,
+       );
  
-         completedDrawing = hybridDrawing;
-       }
-+      completedDrawing = chQpShapeDrawing(completedDrawing, chQp, Boolean(sectionPlane.custom));
-       setDrawing(completedDrawing, sectionPlane); markActiveDrawingGenerationCompleted(completedDrawing);
- 
-       // Remember the SectionConfig that produced this view so the markup
-@@ -869,6 +877,7 @@ export function useDrawingGeneration({
-     models,
-     drawingRtcContext,
-     drawingRtcContextKey,
+@@ -295,6 +302,7 @@ export function useDrawingGeneration({
+     ifcDataStore,
+     symbolicStore,
+     sectionPlane,
 +    chQp,
-     setDrawing,
-     setDrawingStatus,
-     setDrawingProgress,
-@@ -961,7 +970,7 @@ export function useDrawingGeneration({
+     displayOptions,
+     typeVisibility, structuralViewMode, retypedClasses,
+     combinedHiddenIds,
+@@ -332,7 +340,7 @@ export function useDrawingGeneration({
    }, [queue]);
    useEffect(() => {
      const plane = JSON.stringify([sectionPlane.axis, sectionPlane.position, sectionPlane.flipped,
 -      sectionPlane.custom]);
 +      sectionPlane.custom, chQp.key]);
      const inputs = [geometryResult, geometryResult?.meshes.length, ifcDataStore,
-       displayOptions, typeVisibility, structuralViewMode, retypedClasses, combinedHiddenIds, combinedIsolatedIds,
+       displayOptions, typeVisibility, structuralViewMode, retypedClasses, materialMutationKey, combinedHiddenIds, combinedIsolatedIds,
        computedIsolatedIds, models, drawingRtcContextKey, isGeometryHeld(useViewerStore.getState()), instancedRevision];

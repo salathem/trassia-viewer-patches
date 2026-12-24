@@ -1,8 +1,8 @@
 diff --git a/apps/viewer/src/components/viewer/cesium/useCesiumBridge.ts b/apps/viewer/src/components/viewer/cesium/useCesiumBridge.ts
-index f21bfeed8d9ec48b11e22dc852d1aa6c7bb32f41..424057e912ed7498cb26eb40d9c4d1fe682ba15c 100644
+index 024b58cf593f584c5b6915e8cc81cd5e8180b4cd..6443970ce285398b8c3745484de25fc6251484ce 100644
 --- a/apps/viewer/src/components/viewer/cesium/useCesiumBridge.ts
 +++ b/apps/viewer/src/components/viewer/cesium/useCesiumBridge.ts
-@@ -164,14 +164,15 @@ export function useCesiumBridge({
+@@ -166,14 +166,15 @@ export function useCesiumBridge({
          return;
        }
        const swissFrame = chSwisstopoSr(projectedCRS.name) !== null;
@@ -21,7 +21,7 @@ index f21bfeed8d9ec48b11e22dc852d1aa6c7bb32f41..424057e912ed7498cb26eb40d9c4d1fe
              });
            }
            // Outside the Swiss grids, preserve the admissible Cesium source.
-@@ -186,10 +187,10 @@ export function useCesiumBridge({
+@@ -188,10 +189,10 @@ export function useCesiumBridge({
            return null;
          }
        };

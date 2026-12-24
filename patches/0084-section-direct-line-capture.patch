@@ -1,5 +1,5 @@
 diff --git a/apps/viewer/src/components/viewer/selectionHandlers.ts b/apps/viewer/src/components/viewer/selectionHandlers.ts
-index 932f4a4fd4e9ff4b31b2503eaf997ad16b997ef6..9e51f99653b788538b6f2a3e7f59dda9b07210b2 100644
+index 434554b1237f3a33a3cd9470f66abb4f84484cc1..b8027c6bc5011f6f3bdd17e6e85259d195554663 100644
 --- a/apps/viewer/src/components/viewer/selectionHandlers.ts
 +++ b/apps/viewer/src/components/viewer/selectionHandlers.ts
 @@ -9,6 +9,7 @@
@@ -10,7 +10,7 @@ index 932f4a4fd4e9ff4b31b2503eaf997ad16b997ef6..9e51f99653b788538b6f2a3e7f59dda9
  import type { MouseHandlerContext } from './mouseHandlerTypes.js';
  import { openContextMenuAt } from './contextMenuSelection.js';
  import { useViewerStore } from '@/store';
-@@ -77,6 +78,17 @@ export async function handleSelectionClick(ctx: MouseHandlerContext, e: MouseEve
+@@ -78,6 +79,17 @@ export async function handleSelectionClick(ctx: MouseHandlerContext, e: MouseEve
    // A press from before Esc or a mode or tool switch belongs to the gesture that was reset (#8786).
    if (tool === 'measure') return pressOutlivedReset(mouseState) ? undefined : handleMeasureClickAt(ctx, x, y);
  

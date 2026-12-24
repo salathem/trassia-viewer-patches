@@ -18,13 +18,14 @@ import type { SectionPlane } from '@/store';
 import { useViewerStore } from '@/store';
 import { capOverlayBasis, capOverlayHasContent, capOverlayInput } from '@/lib/section/cap-overlay';
 import { chQpUndistorted } from '@/lib/ch/qp-corridor';
-import { capSignature } from '@/lib/section/section-cut-config';
+import { capSignature } from '@/lib/section/cap-signature';
 import { cuttingSectionBoxCapPlanes } from '@/lib/section/section-box-caps';
 import { boxHoldingPlane, planeRange, type RangeBounds } from '@/lib/section/section-render-clip';
 import { getThemeClearColor } from '../../utils/viewportUtils.js';
 import { rendererOverlayTheme } from '@/lib/viewport-ui/overlay-theme-renderer';
 import { setClashColorsFromTheme } from '@/lib/clash/clash-colors';
 import { isGeometryHeld } from '@/lib/pick-gating';
+import { afterSceneSettled, isSceneSettled } from '@/lib/scene-settled';
 import { markSectionCapApplied } from '@/lib/section-drawing-settled';
 import type { ThemeMode } from '@/store/slices/uiSlice';
 
@@ -72,6 +73,9 @@ export function useRenderUpdates(params: UseRenderUpdatesParams): void {
   const inactiveSectionPlanes = useViewerStore((s) => s.inactiveSectionPlanes);
   const extraCaps = useViewerStore((s) => s.sectionExtraCaps);
   const geometryHeld = useViewerStore((s) => isGeometryHeld(s));
+  const loading = useViewerStore((s) => s.loading);
+  const geometryStreamingActive = useViewerStore((s) => s.geometryStreamingActive);
+  const elementOpacity = useViewerStore((s) => s.elementOpacity);
   const {
     rendererRef,
     isInitialized,
@@ -87,7 +91,6 @@ export function useRenderUpdates(params: UseRenderUpdatesParams): void {
     sectionPlane,
     sectionRange,
     coordinateInfo,
-    sectionPlaneRef,
     sectionRangeRef,
     sectionBoundsRef,
     drawing2D,
@@ -114,13 +117,13 @@ export function useRenderUpdates(params: UseRenderUpdatesParams): void {
   // flips), so a renderer created after this effect first ran still gets themed.
   // `setOverlayTheme` writes its GPU uniforms only here, never per frame.
   useEffect(() => {
-    clearColorRef.current = getThemeClearColor(theme as 'light' | 'dark' | 'colorful');
+    clearColorRef.current = getThemeClearColor(theme as ThemeMode);
     // App-side clash tints (#1277/#1339) follow the theme regardless of
     // renderer readiness — they're plain JS state other code reads directly.
     setClashColorsFromTheme(theme as ThemeMode);
     if (isInitialized) rendererRef.current?.setOverlayTheme(rendererOverlayTheme(theme as ThemeMode));
     rendererRef.current?.requestRender();
-  }, [theme, isInitialized]);
+  }, [theme, isInitialized, clearColorRef, rendererRef]);
 
   // Which plane the drawing belongs to (#7545): the active plane when it arrived (a plane change
   // restarts the cut, so a newer drawing supersedes it). Choosing another plane must not lift the
@@ -157,7 +160,7 @@ export function useRenderUpdates(params: UseRenderUpdatesParams): void {
     markSectionCapApplied(drawing2D); // handled (uploaded or cleared): the settled signal waits for this (#11428)
 
     renderer.requestRender();
-  }, [drawing2D, drawingIsThisPlanes, activeTool, sectionPlane, isInitialized, coordinateInfo, show3DOverlay, showHiddenLines, geometryHeld]);
+  }, [drawing2D, drawingIsThisPlanes, activeTool, sectionPlane, fillMode, isInitialized, coordinateInfo, show3DOverlay, showHiddenLines, geometryHeld, rendererRef, sectionRangeRef]);
 
   // The other cutting planes' caps (#7545), and the section box's face caps (#8696), which ride the
   // same path as face-picked planes. A cap is uploaded only while it was cut for the plane's CURRENT
@@ -183,15 +186,16 @@ export function useRenderUpdates(params: UseRenderUpdatesParams): void {
       );
     }
     renderer.requestRender();
-  }, [extraCaps, inactiveSectionPlanes, boxCapPlanes, boxFillMode, activeTool, isInitialized, coordinateInfo, show3DOverlay, showHiddenLines, fillMode, geometryHeld]);
+  }, [extraCaps, inactiveSectionPlanes, boxCapPlanes, boxFillMode, activeTool, isInitialized, coordinateInfo, show3DOverlay, showHiddenLines, fillMode, geometryHeld, rendererRef, sectionBoundsRef]);
 
-  // Re-render when visibility, selection, or section plane changes
+  // Re-render when visibility (incl. per-element opacity), selection, or section plane changes, and once post-load work settles so deferred post-passes engage.
   useEffect(() => {
     const renderer = rendererRef.current;
     if (!renderer || !isInitialized) return;
 
     renderer.requestRender();
-  }, [hiddenEntities, isolatedEntities, ghostExceptEntities, selectedEntityId, selectedEntityIds, selectedModelIndex, isInitialized, sectionPlane, inactiveSectionPlanes, activeTool, sectionRange, coordinateInfo?.buildingRotation, geometryHeld]);
+    if (!loading && !geometryStreamingActive && !isSceneSettled()) {
+      return afterSceneSettled((settled) => { if (settled) rendererRef.current?.requestRender(); });
+    }
+  }, [hiddenEntities, isolatedEntities, ghostExceptEntities, elementOpacity, selectedEntityId, selectedEntityIds, selectedModelIndex, isInitialized, sectionPlane, inactiveSectionPlanes, activeTool, sectionRange, coordinateInfo?.buildingRotation, geometryHeld, loading, geometryStreamingActive, rendererRef]);
 }
-
-export default useRenderUpdates;

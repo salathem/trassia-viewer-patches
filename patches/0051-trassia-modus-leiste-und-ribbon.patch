@@ -1,25 +1,25 @@
 diff --git a/apps/viewer/src/components/viewer/ribbon/RibbonToolbar.tsx b/apps/viewer/src/components/viewer/ribbon/RibbonToolbar.tsx
-index 0abad0b59c657a36946539c91ad8bb68ac59920a..2d79f14479f52052fb2a2b70693885c58a126a07 100644
+index 1e69a86e8f221e45eabf92bc6c93a359490490c9..d981b56fb04e0c7f78b380a84bd5e6ad70a22b64 100644
 --- a/apps/viewer/src/components/viewer/ribbon/RibbonToolbar.tsx
 +++ b/apps/viewer/src/components/viewer/ribbon/RibbonToolbar.tsx
-@@ -40,6 +40,7 @@ import { AnalyzeTab } from './tabs/AnalyzeTab';
- import { AuthorTab } from './tabs/AuthorTab';
+@@ -38,6 +38,7 @@ import { HomeTab } from './tabs/HomeTab';
+ import { RibbonBand } from './RibbonBand';
  import { RibbonSwitchNotice } from './RibbonSwitchNotice';
  import { useRibbonContextualTab } from './useRibbonContextualTab';
 +import { chRibbonZeigt, chVollmodus } from '@/lib/ch/modus';
  import { RibbonCommandSmallButton } from './command-button';
- import { Settings } from '@/icons';
+ import { CommandPaletteIcon, EditElement, Settings } from '@/icons';
  import { emitOpenCommandPalette } from '@/lib/tours/events';
-@@ -54,7 +55,7 @@ export function RibbonToolbar({ onShowShortcuts }: RibbonToolbarProps = {} as Ri
-   const { t } = useTranslation();
+@@ -61,7 +62,7 @@ export function RibbonToolbar({ onShowShortcuts }: RibbonToolbarProps = {} as Ri
    const inModel = useViewerStore((s) => s.workspaceMode === 'model');
-   const canEdit = useViewerStore((s) => s.canCollabEdit());
+   const unboundedStreaming = useViewerStore((s) => hasUnboundedStreamingModel(s.models));
+   const canEdit = useViewerStore((s) => s.canCollabEdit()) && !unboundedStreaming;
 -  const tabs = availableRibbonTabs();
 +  const tabs = availableRibbonTabs().filter((tab) => chRibbonZeigt(tab.id));
    const storedTab = useViewerStore((s) => s.ribbonTab);
    const activeTab = tabs.some((tab) => tab.id === storedTab) ? storedTab : 'home';
    const setActiveTab = useViewerStore((s) => s.setRibbonTab);
-@@ -241,7 +242,7 @@ export function RibbonToolbar({ onShowShortcuts }: RibbonToolbarProps = {} as Ri
+@@ -253,7 +254,7 @@ export function RibbonToolbar({ onShowShortcuts }: RibbonToolbarProps = {} as Ri
  
        {/* One-time "the toolbar changed" line, with the way back. Sits under
            the band so it never displaces a command the user is reaching for. */}
@@ -29,10 +29,10 @@ index 0abad0b59c657a36946539c91ad8bb68ac59920a..2d79f14479f52052fb2a2b70693885c5
    );
  }
 diff --git a/apps/viewer/src/components/viewer/ribbon/tabs/FileTab.tsx b/apps/viewer/src/components/viewer/ribbon/tabs/FileTab.tsx
-index 472b4b2caea7b3b48d9ca69e92ac302d5af8e336..73b10578ad44e979e695a2fbc2be1b17cb645eaa 100644
+index 67972c131ed620c365dcdd5909acb2ff73d0822a..b36359f2d31c2bb3d2c276e6a9fca57c3435c55c 100644
 --- a/apps/viewer/src/components/viewer/ribbon/tabs/FileTab.tsx
 +++ b/apps/viewer/src/components/viewer/ribbon/tabs/FileTab.tsx
-@@ -19,6 +19,8 @@ import { useWorkspacePanelControls } from '../../toolbar/useWorkspacePanelContro
+@@ -21,6 +21,8 @@ import { useWorkspacePanelControls } from '../../toolbar/useWorkspacePanelContro
  import { surfaceCommand } from '../../surface-command-registry';
  import { RibbonExportGroup } from './RibbonExportGroup';
  import { RIBBON_EXPORT_ICONS } from './ribbon-export-icons';
@@ -41,7 +41,7 @@ index 472b4b2caea7b3b48d9ca69e92ac302d5af8e336..73b10578ad44e979e695a2fbc2be1b17
  import {
    RibbonGroup,
    RibbonGroupDivider,
-@@ -64,6 +66,7 @@ export function FileTab({ fileCommands }: { fileCommands: FileCommands }) {
+@@ -65,6 +67,7 @@ export function FileTab({
            className={loading ? '[&_svg]:animate-spin' : undefined}
            commandContext={{ openFiles: () => { void handleOpenClick(); } }}
          />
@@ -49,7 +49,7 @@ index 472b4b2caea7b3b48d9ca69e92ac302d5af8e336..73b10578ad44e979e695a2fbc2be1b17
          <RibbonCommandLargeButton
            commandId="panel:sources"
            icon={CloudSources}
-@@ -71,6 +74,7 @@ export function FileTab({ fileCommands }: { fileCommands: FileCommands }) {
+@@ -72,6 +75,7 @@ export function FileTab({
            active={activeWorkspacePanels.has('sources')}
            commandContext={{ activateRightPanel: () => handleToggleRightPanel('sources') }}
          />

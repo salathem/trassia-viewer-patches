@@ -48,7 +48,7 @@ export type {
   SectionCutResult,
 
   // Complete output
-  Drawing2D,
+  Drawing2D, AnnotationText, LevelMarker,
 
   // Edge data
   EdgeData,
@@ -63,20 +63,21 @@ export type {
   EntityKey,
 } from './types.js';
 
-export { DEFAULT_SECTION_CONFIG, isPolygonCutLine, makeEntityKey, parseEntityKey } from './types.js';
+export { DEFAULT_SECTION_CONFIG, isPolygonCutLine, makeEntityKey, parseEntityKey, type AnnotationFill, type AnnotationFillStyle } from './types.js';
 
 // ═══════════════════════════════════════════════════════════════════════════
 // SECTION CUTTING
 // ═══════════════════════════════════════════════════════════════════════════
 
-export { SectionCutter, cutMeshesStreaming } from './section-cutter.js';
-export type { StreamingSectionCutterOptions } from './section-cutter.js';
+export { SectionCutter, cutMeshesStreaming, type StreamingSectionCutterOptions } from './section-cutter.js';
 
 // ═══════════════════════════════════════════════════════════════════════════
 // POLYGON BUILDING
 // ═══════════════════════════════════════════════════════════════════════════
 
 export { PolygonBuilder, simplifyPolygon, polygonBounds } from './polygon-builder.js';
+export { joinLikeCuts, type LikeCutKey, type OutlineRun } from './cut-join.js';
+export { sameMaterialCutKey, cutOutlineRuns } from './cut-join-style.js';
 
 // ═══════════════════════════════════════════════════════════════════════════
 // LINE MERGING
@@ -104,13 +105,10 @@ export { projectProfiles } from './profile-projector.js';
 export {
   classifyDepthRange,
   classifySegmentBand,
-  signedDepth,
-  signedAxisDepth,
   bandVisibility,
-  projectPointForPlane,
-  getViewDirectionForPlane,
   outlineToProjectionLines,
 } from './projection-bands.js';
+export { signedDepth, signedAxisDepth, projectPointForPlane, getViewDirectionForPlane } from './projection-depth.js';
 export type { ProjectionBand, ProjectionBandDepths } from './projection-bands.js';
 
 // Current-floor scoping + feature-element exclusion (issue #979 follow-up)
@@ -132,22 +130,16 @@ export type { VisibilitySegment, VisibilityResult, HiddenLineOptions } from './h
 // ═══════════════════════════════════════════════════════════════════════════
 
 export {
-  // Hatch patterns
   HATCH_PATTERNS,
   getHatchPattern,
-
-  // Line styles
   LINE_STYLES,
   TYPE_LINE_WEIGHTS,
   getLineStyle,
-
-  // Scales
   COMMON_SCALES,
   getRecommendedScale,
-
-  // Paper sizes
   PAPER_SIZES,
 } from './styles.js';
+export { resolveDrawingPen } from './drawing-pen.js';
 
 export type {
   HatchPatternType,
@@ -168,12 +160,12 @@ export type { HatchLine, HatchResult, CustomHatchSettings } from './hatch-genera
 // SVG EXPORT
 // ═══════════════════════════════════════════════════════════════════════════
 
-export { SVGExporter, exportToSVG } from './svg-exporter.js';
-export type { SVGExportOptions } from './svg-exporter.js';
+export { escapeXml, entityIdAttr, svgNum } from './xml-escape.js';
+export { SVGExporter, exportToSVG, type SVGExportOptions } from './svg-exporter.js';
+export { createAnnotationTextLayer } from './svg-annotation-text.js';
 
-// Scaled PDF export (issue #2042): pure scale/extent arithmetic only —
-// the PDF is assembled by the viewer using jsPDF, which is not a
-// dependency of this package.
+// Scaled PDF export (issue #2042): pure scale/extent arithmetic only; the
+// viewer assembles the PDF with jsPDF, which is not a dependency of this package.
 export {
   computePdfScaleLayout, worldPointToPdfMm, worldLengthToPdfMm, flipBounds2D, formatScaleFactorLabel,
   // The ratio a sheet PRINTS: the same number as the filename, hedged with
@@ -232,7 +224,7 @@ export type { ColorRaster, ColorRasterOptions, RasterFit } from './color-raster.
 // own header, its own `$INSUNITS` (patch 0011), its own layer-name sanitiser
 // and its own extents bookkeeping — in the overlay. `cssToAci` stays private;
 // it is not needed from outside.
-export { DXFExporter, exportToDXF, isDxfDimensionExportable } from './dxf-exporter.js';
+export { DXFExporter, dxfPaperAxes, exportToDXF, isDxfDimensionExportable } from './dxf-exporter.js';
 export type { DXFExportOptions, DXFPolylineLayer, DXFText, DXFTextLayer, DXFUnderlayOptions } from './dxf-exporter.js';
 export { encodeDxfCp1252, type Cp1252EncodeResult } from './dxf/encoding.js'; // public: $DWGCODEPAGE ANSI_1252, not UTF-8
 export { DxfWriter, sanitizeDxfLayerName } from './dxf/writer.js';
@@ -253,8 +245,8 @@ export { GPUSectionCutter, isGPUComputeAvailable } from './gpu-section-cutter.js
 // HIGH-LEVEL GENERATOR
 // ═══════════════════════════════════════════════════════════════════════════
 
-export { Drawing2DGenerator, createSectionConfig, generateFloorPlan, generateSection } from './drawing-generator.js';
-export type { GeneratorOptions, GeneratorProgress } from './drawing-generator.js';
+export { createSectionConfig } from './section-config.js';
+export { Drawing2DGenerator, generateFloorPlan, generateSection, type GeneratorOptions, type GeneratorProgress } from './drawing-generator.js';
 export type { DrawingMeshSource, DrawingPass } from './drawing-mesh-source.js';
 export { DrawingSession } from './drawing-session.js';
 export type { DrawingOcclusionNeeds, DrawingSessionOptions } from './drawing-session.js';
@@ -353,14 +345,13 @@ export type {
 // ARCHITECTURAL SYMBOLS
 // ═══════════════════════════════════════════════════════════════════════════
 
-export {
-  DoorSymbolGenerator,
-  WindowSymbolGenerator,
-  SymbolRenderer,
-  generateDoorSymbol,
-  generateWindowSymbol,
-  generateStairArrow,
-} from './symbols/index.js';
+export { DoorSymbolGenerator, WindowSymbolGenerator, SymbolRenderer, generateDoorSymbol, generateWindowSymbol, generateStairArrow, withoutSymbolizedBodies } from './symbols/index.js';
+export { buildElevationOpeningLines, frameOf as openingFrameOf, type Frame as OpeningFrame } from './symbols/elevation-opening-lines.js';
+export { buildOpeningSymbols, type PlanSymbol, type PlanOpeningInfo, type PlanSymbolOptions } from './symbols/opening-symbols.js';
+export { createAnnotationFillLayer } from './svg-annotation-fill.js';
+export { planGridSymbols, sectionGridSymbols, withGridSymbols, gridSymbolLayerSvg, GRID_DASH_PATTERN, GRID_TAG_FONT_SCALE } from './grid-symbols.js';
+export type { GridAxisWorld, GridSymbol } from './grid-symbols.js';
+export { buildLevelMarkers, withLevelMarkers, supportsLevelMarkers, formatLevel, boundsWithLevelMarkerExtents, createLevelMarkerLayer, estimateLevelLabelWidth, fitSheetViewportForLevelMarkers, placeLevelMarkerOnSheet, type LevelStorey, type LevelMarkerOptions, type PlacedLevelMarker } from './level-markers.js';
 
 export type {
   // Symbol types
@@ -397,186 +388,14 @@ export type {
   LayerDefinition,
   AIALayerCode,
   ArchitecturalDrawing2D,
+  // LineStyle shadows the style module's LineStyle, hence the alias
+  LineStyle as ArchitecturalLineStyle,
 } from './types.js';
 
-// Re-export LineStyle from types (note: this shadows the style module's LineStyle)
-export type { LineStyle as ArchitecturalLineStyle } from './types.js';
+// Object styles, graphic overrides, DXF import and drawing sheets. A local export
+// above with the same name would shadow one of these without a compile error;
+// index-sheet-style.test.ts pins them, so add new ones there too.
+export * from './sheet-style-exports.js';
 
-// ═══════════════════════════════════════════════════════════════════════════
-// OBJECT STYLES (Revit-like per-category graphic configuration)
-// ═══════════════════════════════════════════════════════════════════════════
-
-export {
-  DEFAULT_OBJECT_STYLES,
-  LINE_PATTERN_DASH_ARRAYS,
-  resolveObjectStyle,
-  isIfcTypeVisible,
-  getHiddenIfcTypes,
-} from './object-styles.js';
-
-export type {
-  LinePatternPreset,
-  ObjectStyleLineProps,
-  ObjectStyleHatch,
-  ObjectStyle,
-  ObjectStylesConfig,
-  ObjectStyleOverride,
-  ObjectStyleOverrides,
-} from './object-styles.js';
-
-// ═══════════════════════════════════════════════════════════════════════════
-// GRAPHIC OVERRIDES
-// ═══════════════════════════════════════════════════════════════════════════
-
-export {
-  // Engine
-  GraphicOverrideEngine,
-  createOverrideEngine,
-
-  // Criteria helpers
-  ifcTypeCriterion,
-  propertyCriterion,
-  andCriteria,
-  orCriteria,
-
-  // Built-in presets
-  BUILT_IN_PRESETS,
-  VIEW_3D_PRESET,
-  ARCHITECTURAL_PRESET,
-  FIRE_SAFETY_PRESET,
-  STRUCTURAL_PRESET,
-  MEP_PRESET,
-  MONOCHROME_PRESET,
-  getBuiltInPreset,
-  getPresetsByCategory,
-} from './graphic-overrides/index.js';
-
-export type {
-  // Override types
-  LineWeightPreset,
-  LineStylePreset,
-  DashPattern,
-  CriteriaOperator,
-  CriteriaType,
-  OverrideCriterion,
-  OverrideCriteria,
-  GraphicStyle,
-  GraphicOverrideRule,
-  GraphicOverridePreset,
-  ElementData,
-  ResolvedGraphicStyle,
-  OverrideResult,
-} from './graphic-overrides/index.js';
-
-// ═══════════════════════════════════════════════════════════════════════════
-// DXF IMPORT (reference underlays, issue #1782)
-// ═══════════════════════════════════════════════════════════════════════════
-
-export {
-  importDxf,
-  parseDxf,
-  readDxfPairs,
-  convertDxfToUnderlay,
-  applyDxfPlacement,
-  aciToCss,
-  DEFAULT_DXF_PLACEMENT, DXF_TEXT_LINE_HEIGHT_FACTOR, dxfTextLineOffset,
-} from './dxf/index.js';
-
-export type {
-  DxfDocument,
-  DxfEntity,
-  DxfLayerInfo,
-  DxfUnderlay,
-  DxfUnderlayLayer,
-  DxfUnderlayPath,
-  DxfUnderlayFill,
-  DxfUnderlayText,
-  DxfPlacement,
-} from './dxf/index.js';
-
-// ═══════════════════════════════════════════════════════════════════════════
-// DRAWING SHEETS (Paper, Frames, Title Blocks, Scale Bars)
-// ═══════════════════════════════════════════════════════════════════════════
-
-export {
-  // Paper sizes
-  PAPER_SIZE_REGISTRY,
-  getPaperSizesByCategory,
-  getDefaultPaperSize,
-
-  // Frames
-  FRAME_PRESETS,
-  createFrame,
-  getDefaultFrame,
-
-  // Title blocks
-  DEFAULT_TITLE_BLOCK_FIELDS,
-  TITLE_BLOCK_PRESETS,
-  createTitleBlock,
-  getDefaultTitleBlock,
-  updateTitleBlockField,
-
-  // Scale bar
-  DEFAULT_SCALE_BAR,
-  DEFAULT_NORTH_ARROW,
-  calculateOptimalScaleBarLength,
-  calculateOptimalDivisions,
-
-  // Sheet utilities
-  calculateViewportBounds,
-  calculateDrawingTransform,
-  calculateDrawingTransformForAxis,
-
-  // Scale stamp: the sheet's own record of the scale it was drawn at (#2042).
-  // Grows the page around an EXISTING to-scale layout and returns its
-  // transform untouched, unlike `calculateDrawingTransform`, which re-fits.
-  addScaleStamp,
-
-  // Sheet renderers
-  renderFrame,
-  renderTitleBlock,
-} from './sheet/index.js';
-
-export type {
-  // Paper types
-  PaperOrientation,
-  PaperSizeCategory,
-  PaperSizeDefinition,
-
-  // Frame types
-  FrameStyle,
-  FrameBorderConfig,
-  FrameMargins,
-  DrawingFrame,
-
-  // Title block types
-  TitleBlockPosition,
-  TitleBlockLayout,
-  TitleBlockField,
-  TitleBlockLogo,
-  RevisionEntry,
-  TitleBlockConfig,
-
-  // Scale bar types
-  ScaleBarConfig,
-  NorthArrowStyle,
-  NorthArrowConfig,
-
-  // Sheet types
-  ViewportBounds,
-  DrawingSheet,
-  SheetCreationOptions,
-
-  // Scale stamp types
-  ScaleStampRect,
-  ScaleStampText,
-  ScaleStampBar,
-  ScaleStamp,
-  StampedSheetLayout,
-
-  // Renderer types
-  FrameRenderResult,
-  FrameInnerBounds,
-  TitleBlockRenderResult,
-  TitleBlockExtras,
-} from './sheet/index.js';
+export { generateSiteContextSection, siteSectionToSvgGroup } from './site-section.js';
+export type { SiteSectionBuildingInput, SiteSectionInput, SiteSectionLayer, SiteSectionMeshInput, SiteSectionParcelInput, SiteSectionParcelMarker, SiteSectionPlane, SiteSectionResult, SiteSectionSegment } from './site-section.js';

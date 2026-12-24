@@ -1,10 +1,10 @@
 diff --git a/apps/viewer/src/components/viewer/CesiumOverlay.tsx b/apps/viewer/src/components/viewer/CesiumOverlay.tsx
-index 070f92acba877f05336c222f36905294b4aef866..3f7c5090a2e3e0d53b909f0e9fbac02b7aa07356 100644
+index f8041be5ad86f41c3e5aa6e0dd3dda549f569d63..e420868d3a2f3734dae633adce88445db6f2c5bb 100644
 --- a/apps/viewer/src/components/viewer/CesiumOverlay.tsx
 +++ b/apps/viewer/src/components/viewer/CesiumOverlay.tsx
-@@ -37,6 +37,11 @@ import { useCesiumModel } from './cesium/useCesiumModel';
- import { useCesiumSolar } from './cesium/useCesiumSolar';
+@@ -37,6 +37,11 @@ import { useCesiumSolar } from './cesium/useCesiumSolar';
  import { useCesiumCameraSync } from './cesium/useCesiumCameraSync';
+ import { bindGroundXray } from './cesium/bindGroundXray';
  import { CesiumViewerLifetime } from './cesium/cesium-viewer-lifetime';
 +// Trassia overlay (Paket V-TILES) — die Kachelsaetze der Projektmappe als
 +// ZUSAETZLICHE Primitive in derselben Szene. Warum nicht als weiterer Fall in
@@ -14,7 +14,7 @@ index 070f92acba877f05336c222f36905294b4aef866..3f7c5090a2e3e0d53b909f0e9fbac02b
  export interface CesiumOverlayProps {
    mapConversion?: MapConversion;
    cameraMapConversion?: MapConversion;
-@@ -449,6 +454,11 @@ export function CesiumOverlay({
+@@ -273,6 +278,11 @@ export function CesiumOverlay({
    // ─── Camera sync: mirror the viewport's pose onto the globe, per frame ──
    useCesiumCameraSync({ status, viewerRef, bridgeRef, cameraBridgeRef, terrainClipY, rafRef });
  

@@ -1,5 +1,5 @@
 diff --git a/apps/viewer/src/components/viewer/cesium/useCesiumBridge.ts b/apps/viewer/src/components/viewer/cesium/useCesiumBridge.ts
-index c590c077dc92b96e1d58dbb92ab4127f5c70ed6b..a95fce9e4626ad3f0fe2b91d23a9b3284e666e56 100644
+index 5a915817b8e246525fdf729f9a039db93d752256..48b9db9cc440d554b45cfd47520f6788eaf44dbd 100644
 --- a/apps/viewer/src/components/viewer/cesium/useCesiumBridge.ts
 +++ b/apps/viewer/src/components/viewer/cesium/useCesiumBridge.ts
 @@ -31,6 +31,8 @@ import {
@@ -11,7 +11,7 @@ index c590c077dc92b96e1d58dbb92ab4127f5c70ed6b..a95fce9e4626ad3f0fe2b91d23a9b328
  import { getGlobalRenderer } from '@/hooks/useBCF';
  import { getCesiumModule } from './cesium-module';
  import type { CesiumViewerLifetime } from './cesium-viewer-lifetime';
-@@ -216,8 +218,13 @@ export function useCesiumBridge({
+@@ -218,8 +220,13 @@ export function useCesiumBridge({
          // was actually applied to this model. N mirrors the bridge: the EGM96
          // undulation, or 0 when heights are flagged ellipsoidal. Keeps the snap
          // button round-tripping (#1456).
@@ -26,20 +26,47 @@ index c590c077dc92b96e1d58dbb92ab4127f5c70ed6b..a95fce9e4626ad3f0fe2b91d23a9b328
            : 0;
          setCesiumTerrainSaveHeight(
            terrainHForFrame !== null
-diff --git a/apps/viewer/src/lib/geo/cesium-bridge.ts b/apps/viewer/src/lib/geo/cesium-bridge.ts
-index 8c237efd993df74cb9f6c09ca87041e199ce1043..a434eeed52f4b787dabebe7bd14dc3e649687739 100644
---- a/apps/viewer/src/lib/geo/cesium-bridge.ts
-+++ b/apps/viewer/src/lib/geo/cesium-bridge.ts
-@@ -41,6 +41,8 @@ import {
- import { getEffectiveAxisScales, resolveMapUnitToMetreScale } from './geo-scale';
+diff --git a/apps/viewer/src/lib/geo/bridge-globe.ts b/apps/viewer/src/lib/geo/bridge-globe.ts
+index cee95c030bad81e04587413d04e50236ed7d1b4a..558b0b3643c726f2b33ac2297b1ebd2e8c96cc6b 100644
+--- a/apps/viewer/src/lib/geo/bridge-globe.ts
++++ b/apps/viewer/src/lib/geo/bridge-globe.ts
+@@ -18,6 +18,9 @@ import { planGlobePlacement, type GlobePlacementMode, type GlobePlacementPlan }
+ import { buildLinearizedViewerToEcefMatrix } from './cesium-viewer-frame';
  import { shouldApplyGeoidUndulation } from './cesium-placement';
  import { egm96Undulation } from '@ifc-lite/geo';
 +// Trassia (V-WELT-FIX-2): in dieser Szene ist die Cesium-Hoehenachse LN02.
 +import { chCesiumGeoidAnteil } from '@/lib/ch/kontext/hoehenbezug';
- import { viewerToEnuRotation, type ViewerToEnuRotation } from './viewer-enu-rotation';
- import { ecefCameraFrame } from './ecef-camera-frame';
- import { viewBasis } from '@ifc-lite/renderer';
-@@ -193,8 +195,14 @@ export async function computeCesiumModelOrigin(
++import { chSwisstopoSr } from '@/lib/ch/kontext/swisstopo-hoehe';
+ 
+ export interface BridgeGlobe {
+   mapping: GeoMapping;
+@@ -32,7 +35,7 @@ export interface BridgeGlobe {
+ export function createBridgeGlobe(args: {
+   projDef: string;
+   mapConversion: MapConversion;
+-  projectedCRS: Pick<ProjectedCRS, 'mapUnitScale'>;
++  projectedCRS: Pick<ProjectedCRS, 'mapUnitScale'> & Partial<Pick<ProjectedCRS, 'name'>>;
+   lengthUnitScale: number;
+   origin: CesiumModelOriginInfo;
+   coordinateInfo: CoordinateInfo | undefined;
+@@ -41,7 +44,11 @@ export function createBridgeGlobe(args: {
+ }): BridgeGlobe | null {
+   const { origin, projDef, coordinateInfo: info } = args;
+   // The same geoid decision `computeCesiumModelOrigin` made for the anchor.
+-  const geoid = shouldApplyGeoidUndulation(args.heightsAreEllipsoidal) ? egm96Undulation : () => 0;
++  // Trassia (V-WELT-FIX-2): im Schweizer Rahmen traegt die Umgebung LN02; wie am Anker
++  // (`computeCesiumModelOrigin`) faellt auch die Geoidneigung ueber das Areal weg.
++  const schweiz = chSwisstopoSr(args.projectedCRS.name) !== null;
++  const geoid = shouldApplyGeoidUndulation(args.heightsAreEllipsoidal) && chCesiumGeoidAnteil(1, schweiz) !== 0
++    ? egm96Undulation : () => 0;
+   const mapping = createGeoMapping({
+     mapConversion: args.mapConversion,
+     projectedCRS: args.projectedCRS,
+diff --git a/apps/viewer/src/lib/geo/cesium-model-origin.ts b/apps/viewer/src/lib/geo/cesium-model-origin.ts
+index 58594f0f92edac43321f9489f4b59fad1f145243..46d422b0ee29b181c1a5e39eb3250ffef3891490 100644
+--- a/apps/viewer/src/lib/geo/cesium-model-origin.ts
++++ b/apps/viewer/src/lib/geo/cesium-model-origin.ts
+@@ -104,8 +104,14 @@ export async function computeCesiumModelOrigin(
      // — the authored altitude is orthometric by spec, whether or not a
      // VerticalDatum is declared (it is optional and routinely omitted). The
      // only opt-out is a file whose heights are already ellipsoidal. (#1355)

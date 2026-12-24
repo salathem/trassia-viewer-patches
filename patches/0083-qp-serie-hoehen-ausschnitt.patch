@@ -1,8 +1,21 @@
+diff --git a/apps/viewer/src/components/viewer/drawing/DrawingCanvasView.planSymbols.test.tsx b/apps/viewer/src/components/viewer/drawing/DrawingCanvasView.planSymbols.test.tsx
+index 0fb7566001c4f31f58f431798b6dfa4b9eaea1b4..a6c227bb54f25a588b1e2a30abb3484043f5e778 100644
+--- a/apps/viewer/src/components/viewer/drawing/DrawingCanvasView.planSymbols.test.tsx
++++ b/apps/viewer/src/components/viewer/drawing/DrawingCanvasView.planSymbols.test.tsx
+@@ -43,7 +43,7 @@ function view(drawing: Drawing2D): HTMLElement {
+       layout: { mapping: drawingViewMapping(viewTransform, plane.axis), paperScale: 100, format: String },
+     },
+   } as unknown as DrawingViewModel;
+-  const layers = { dxfUnderlayData: [], ifcDimensionLabels: [], ifcAnnotationData: { lines: [], texts: [], fills: [] }, scanSectionLayer: { points: [], outline: null } } as unknown as DrawingLayers;
++  const layers = { heightAnnotations: [], dxfUnderlayData: [], ifcDimensionLabels: [], ifcAnnotationData: { lines: [], texts: [], fills: [] }, scanSectionLayer: { points: [], outline: null } } as unknown as DrawingLayers;
+   return render(<DrawingCanvasView vm={vm} layers={layers} />);
+ }
+ 
 diff --git a/apps/viewer/src/components/viewer/drawing/DrawingCanvasView.tsx b/apps/viewer/src/components/viewer/drawing/DrawingCanvasView.tsx
-index 311a434e54b6deb08661b7e64ba9a2dda62a651e..2c12ef314f00dc8b20c8cf05b3ef9dfdba611b0c 100644
+index 89e07f6f57e69a343ee45377957f41e103bf8f63..f153a5159c8db128532e6d7b371b3b39bc374673 100644
 --- a/apps/viewer/src/components/viewer/drawing/DrawingCanvasView.tsx
 +++ b/apps/viewer/src/components/viewer/drawing/DrawingCanvasView.tsx
-@@ -98,7 +98,7 @@ export function DrawingCanvasView({ vm, layers }: { vm: DrawingViewModel; layers
+@@ -104,7 +104,7 @@ export function DrawingCanvasView({ vm, layers }: { vm: DrawingViewModel; layers
            annotation2DCursorPos={vm.annotation2DCursorPos}
            polygonAreaPoints={vm.polygonArea2DPoints}
            polygonAreaResults={vm.polygonArea2DResults}
@@ -34,10 +47,10 @@ index 83519134894b24c50ac28bb11275597de093ab9f..793fd47553686f7f0cb99032734fcc3a
          tier={tier}
          activeTool={vm.annotation2DActiveTool} onSelectTool={vm.selectTool}
 diff --git a/apps/viewer/src/components/viewer/drawing/useDrawingLayers.ts b/apps/viewer/src/components/viewer/drawing/useDrawingLayers.ts
-index 696247f9b5be83224ec3ac736f46d0b59a98272c..f0563a4788d312162c4b573a44c901a770bf4956 100644
+index 414000da0d0960a61152a36c5af343219a87ae8f..f728c87394b6c3c375e7e41a275f4388c8b44052 100644
 --- a/apps/viewer/src/components/viewer/drawing/useDrawingLayers.ts
 +++ b/apps/viewer/src/components/viewer/drawing/useDrawingLayers.ts
-@@ -19,10 +19,15 @@ import { centerDxfPlacement } from '@/lib/drawing/center-dxf';
+@@ -20,12 +20,17 @@ import { centerDxfPlacement } from '@/lib/drawing/center-dxf';
  import { useScanSectionLayer } from '@/hooks/useScanSectionLayer';
  import { publishDrawingExportFrame } from '@/lib/drawing/export-view-frame';
  import { useDrawingExport } from '@/hooks/useDrawingExport';
@@ -45,6 +58,8 @@ index 696247f9b5be83224ec3ac736f46d0b59a98272c..f0563a4788d312162c4b573a44c901a7
 +import { drawingWithDxfBounds } from '@/hooks/dxfDrawingBounds';
 +import { prepareDrawingWithReferences } from '@/hooks/useReferenceImagesForDrawing';
 +import { chQpUndistorted } from '@/lib/ch/qp-corridor';
+ import { withAnnotationTexts } from '@/lib/drawing/annotation-texts';
+ import { withAnnotationFills } from '@/lib/drawing/annotation-fills';
  import type { DrawingViewModel } from './useDrawingViewModel';
  
  export function useDrawingLayers(vm: DrawingViewModel) {
@@ -53,13 +68,13 @@ index 696247f9b5be83224ec3ac736f46d0b59a98272c..f0563a4788d312162c4b573a44c901a7
    const { ifcDataStore } = useIfc();
    const updateDxfUnderlayPlacement = useViewerStore((s) => s.updateDxfUnderlayPlacement);
    const {
-@@ -49,6 +54,15 @@ export function useDrawingLayers(vm: DrawingViewModel) {
-   });
+@@ -64,6 +69,15 @@ export function useDrawingLayers(vm: DrawingViewModel) {
+   }, [models.size, ifcDataStore, drawing, displayOptions.showHiddenLines, dimensionMutations, mutationVersion]);
  
    const dxfUnderlayData = vm.dxfUnderlayData;
 +  // The view model decorates the drawing with reference bounds. Resolve the
 +  // true-scale store object first, then decorate that one for export.
-+  const exportDrawing = useMemo(() => {
++  const chExportBase = useMemo(() => {
 +    if (!vm.exportableDrawing) return null;
 +    const plain = chQpUndistorted(vm.sourceDrawing);
 +    if (!plain || plain === vm.sourceDrawing) return vm.exportableDrawing;
@@ -69,26 +84,132 @@ index 696247f9b5be83224ec3ac736f46d0b59a98272c..f0563a4788d312162c4b573a44c901a7
  
    // Centre an underlay on the generated drawing: offset = model-drawing
    // centre − underlay centre at zero offset (same world→drawing mapping
-@@ -86,7 +100,8 @@ export function useDrawingLayers(vm: DrawingViewModel) {
+@@ -100,15 +114,15 @@ export function useDrawingLayers(vm: DrawingViewModel) {
+ 
+   // Export authored text and fills separately from the drawing's grid symbols (#12776).
+   const exportDrawing = useMemo(
+-    () => withAnnotationFills(withAnnotationTexts(vm.exportableDrawing, ifcAnnotationData.exportTexts), ifcAnnotationData.exportFills),
+-    [vm.exportableDrawing, ifcAnnotationData.exportTexts, ifcAnnotationData.exportFills],
++    () => withAnnotationFills(withAnnotationTexts(chExportBase, ifcAnnotationData.exportTexts), ifcAnnotationData.exportFills),
++    [chExportBase, ifcAnnotationData.exportTexts, ifcAnnotationData.exportFills],
+   );
+ 
    const { handleExportSVG, handleExportDXF, handleExportPDF, handlePrint, getExportDimensionGraphics } = useDrawingExport({
      // Only the drawing on screen exports: a dialog left open while the cut
      // fails must not write the drawing the error now hides.
--    drawing: vm.exportableDrawing, displayOptions, sectionPlane: drawnPlane, activePresetId: vm.activePresetId,
-+    drawing: exportDrawing, seriesDrawing: exportDrawing ? vm.sourceDrawing : null,
-+    displayOptions, sectionPlane: drawnPlane, activePresetId: vm.activePresetId,
+     drawing: exportDrawing, sourceDrawing: vm.sourceDrawing, displayOptions, sectionPlane: drawnPlane, activePresetId: vm.activePresetId,
+-    placementDrawing: vm.exportableDrawing,
++    placementDrawing: chExportBase, seriesDrawing: chExportBase ? vm.sourceDrawing : null,
      entityColorMap: vm.entityColorMap, overridesEnabled: vm.overridesEnabled, overrideEngine: vm.overrideEngine,
      measure2DResults: vm.measure2DResults, polygonArea2DResults: vm.polygonArea2DResults,
      textAnnotations2D: vm.textAnnotations2D, cloudAnnotations2D: vm.cloudAnnotations2D,
-@@ -103,6 +118,7 @@ export function useDrawingLayers(vm: DrawingViewModel) {
+@@ -125,6 +139,7 @@ export function useDrawingLayers(vm: DrawingViewModel) {
    });
  
    return {
 +    heightAnnotations,
-     ifcAnnotationData, dxfUnderlayData, dxfGeoreferenceAvailable, handleCenterDxfUnderlay,
+     ifcAnnotationData, ifcDimensionLabels, dxfUnderlayData, dxfGeoreferenceAvailable, handleCenterDxfUnderlay,
      scanSectionLayer,
      handleExportSVG, handleExportDXF, handleExportPDF, handlePrint, getExportDimensionGraphics,
+diff --git a/apps/viewer/src/hooks/drawingExportPdf.ts b/apps/viewer/src/hooks/drawingExportPdf.ts
+index 0648275c1202ef25f2237fe0b6872ca2d6af9146..6aad017c67b896639cc96f35325d139fd43245e4 100644
+--- a/apps/viewer/src/hooks/drawingExportPdf.ts
++++ b/apps/viewer/src/hooks/drawingExportPdf.ts
+@@ -40,6 +40,8 @@ export class InvalidPdfScaleError extends Error {}
+ export interface DrawingPdfContext {
+   drawing: Drawing2D;
+   placementDrawing?: Pick<Drawing2D, 'bounds' | 'geometryBounds'> | null;
++  /** Trassia: Hoehenbeschriftung des Querprofils. */
++  heightAnnotations?: UseDrawingExportParams['heightAnnotations'];
+   displayOptions: UseDrawingExportParams['displayOptions'];
+   sectionPlane: UseDrawingExportParams['sectionPlane'];
+   sheetEnabled: boolean;
+@@ -83,6 +85,7 @@ export async function createDrawingPdfArtifact(
+   const {
+     drawing,
+     placementDrawing,
++    heightAnnotations = [],
+     displayOptions,
+     sectionPlane,
+     sheetEnabled,
+@@ -298,6 +301,12 @@ export async function createDrawingPdfArtifact(
+       drawLevelMarkersPdf(doc, pdfLevelMarkers, mapPoint);
+       drawElementTagsPdf(doc, tagSnapshot, mapPoint);
+       drawDimensionsPdf(doc, dimensionSnapshot, mapPoint);
++      doc.setFontSize(7);
++      doc.setTextColor('#174a68');
++      for (const annotation of heightAnnotations) {
++        const point = mapPoint(annotation.position.x, annotation.position.y);
++        if (isPagePoint(point)) doc.text(annotation.text, point.x, point.y);
++      }
+       // v1 has no title block, so this filename is the SOLE record of the
+       // sheet's scale — round-tripping through Math.round() here would
+       // file a 1:99.5 export as "…-1-100", silently misreporting it (same
+diff --git a/apps/viewer/src/hooks/drawingExportSvg.ts b/apps/viewer/src/hooks/drawingExportSvg.ts
+index f26f320f701956ab1fcd55e73442bd7b4966c206..5982efcc6778dc33ef8d11c5cc3d9527e0fec437 100644
+--- a/apps/viewer/src/hooks/drawingExportSvg.ts
++++ b/apps/viewer/src/hooks/drawingExportSvg.ts
+@@ -58,6 +58,8 @@ export interface DrawingSvgContext {
+   isPinned: boolean;
+   cachedSheetTransformRef?: UseDrawingExportParams['cachedSheetTransformRef'];
+   userMarkups: DrawingMarkups;
++  /** Trassia: Hoehenbeschriftung des Querprofils, getrennt von den Nutzertexten. */
++  heightAnnotations?: DrawingMarkups['texts'];
+   writerDimensionGraphicsAt: ExportDimensionGraphics;
+   cutPolygonStyleContext: () => CutPolygonStyleContext;
+ }
+@@ -199,7 +201,7 @@ function renderDrawingSvgBody(
+ 
+ // Generate SVG that matches the canvas rendering exactly.
+ export function generateExportDrawingSvg(ctx: DrawingSvgContext): DrawingSvg {
+-  const { drawing, displayOptions, sectionPlane, writerDimensionGraphicsAt } = ctx;
++  const { drawing, displayOptions, sectionPlane, writerDimensionGraphicsAt, userMarkups, heightAnnotations = [] } = ctx;
+   const { bounds } = drawing;
+   assertValidSvgDrawingBounds(bounds);
+ 
+@@ -220,7 +222,8 @@ export function generateExportDrawingSvg(ctx: DrawingSvgContext): DrawingSvg {
+      viewBox="${svgNum(viewBoxMinX, 4)} ${svgNum(viewBoxMinY, 4)} ${svgNum(viewWidth, 4)} ${svgNum(viewHeight, 4)}">
+   <rect x="${svgNum(viewBoxMinX, 4)}" y="${svgNum(viewBoxMinY, 4)}" width="${svgNum(viewWidth, 4)}" height="${svgNum(viewHeight, 4)}" fill="#FFFFFF"/>
+ `;
+-  const { bodySvg, warnings } = renderDrawingSvgBody(ctx, {
++  const markups = { ...userMarkups, texts: [...userMarkups.texts, ...heightAnnotations] };
++  const { bodySvg, warnings } = renderDrawingSvgBody({ ...ctx, userMarkups: markups }, {
+     indent: '  ',
+     mapPoint: (x, y) => ({ x: flipX ? -x : x, y: flipY ? -y : y }),
+     mmToUnit: mmToModel,
+@@ -235,7 +238,7 @@ export function generateExportDrawingSvg(ctx: DrawingSvgContext): DrawingSvg {
+ 
+ // Generate SVG with drawing sheet (frame, title block, scale bar) in paper mm space.
+ export function generateSheetDrawingSvg(ctx: DrawingSvgContext & { activeSheet: DrawingSheet }): DrawingSvg {
+-  const { drawing, sourceDrawing, placementDrawing, sectionPlane, activeSheet, isPinned, cachedSheetTransformRef, writerDimensionGraphicsAt } = ctx;
++  const { drawing, sourceDrawing, placementDrawing, sectionPlane, activeSheet, isPinned, cachedSheetTransformRef, writerDimensionGraphicsAt, heightAnnotations = [] } = ctx;
+   const paperWidth = activeSheet.paper.widthMm;
+   const paperHeight = activeSheet.paper.heightMm;
+   const viewport = activeSheet.viewportBounds;
+@@ -284,6 +287,12 @@ export function generateSheetDrawingSvg(ctx: DrawingSvgContext & { activeSheet:
+     dims: writerDimensionGraphicsAt(1000 / scaleFactor, { flipX, flipY }),
+   });
+ 
++  // Height labels are paper annotations and may extend beyond the geometric crop.
++  const heightSvg = heightAnnotations.map((annotation) => {
++    const point = modelToPaper(annotation.position.x, annotation.position.y);
++    return `<text x="${svgNum(point.x, 4)}" y="${svgNum(point.y, 4)}" font-size="2.5" fill="#174a68">${escapeXml(annotation.text)}</text>\n`;
++  }).join('');
++
+   const frameResult = renderFrame(activeSheet.paper, activeSheet.frame);
+   const titleBlockExtras: TitleBlockExtras = {
+     scaleBar: activeSheet.scaleBar,
+@@ -299,7 +308,7 @@ export function generateSheetDrawingSvg(ctx: DrawingSvgContext & { activeSheet:
+   );
+ 
+   return {
+-    svg: `${header}${bodySvg}  </g>\n\n${frameResult.svgElements}\n${titleBlockResult.svgElements}\n</svg>`,
++    svg: `${header}${bodySvg}  </g>\n\n${heightSvg}${frameResult.svgElements}\n${titleBlockResult.svgElements}\n</svg>`,
+     warnings,
+   };
+ }
 diff --git a/apps/viewer/src/hooks/useDrawingExport.ts b/apps/viewer/src/hooks/useDrawingExport.ts
-index cae1f76411443e70ef68ce4ad03326f206f5be75..30d72bb8f83d8fcf67639d43250fb5917fe179d9 100644
+index 184fb83e1afe40403e0d247c780fe29a8de6cf33..4360654cd7b3f704899f0f9cad499f272800a4e6 100644
 --- a/apps/viewer/src/hooks/useDrawingExport.ts
 +++ b/apps/viewer/src/hooks/useDrawingExport.ts
 @@ -2,7 +2,9 @@
@@ -99,101 +220,86 @@ index cae1f76411443e70ef68ce4ad03326f206f5be75..30d72bb8f83d8fcf67639d43250fb591
 +import { useEffect, useMemo } from 'react';
 +import { registerChSeriesExport, type ChSeriesExportBridge } from '@/lib/ch/qp-serie-export';
 +import { useChQpHeightAnnotations } from '@/hooks/useChQpHeightAnnotations';
- import { resolvedElementTags, elementTagsSvg } from '@/lib/drawing/element-tags';
- import { escapeTagXml as escapeXml, elementTagsDxf, drawElementTagsPdf } from '@/lib/drawing/element-tag-export';
- import { buildDxfUnderlaySvg, drawDxfUnderlaysPdf, mappedDxfUnderlayOptions } from '@/lib/export/drawing-vector-underlays';
-@@ -19,6 +21,7 @@ import { useTranslation, type UseTranslationResult } from '@/i18n';
- import { recordActivity } from '@/lib/activity/activity-journal';
- import { pdfLineStyleFor } from '@/lib/export/pdf-line-style';
+ import { elementTagsDxf } from '@/lib/drawing/element-tag-export';
+ import { markupsDxf, type DrawingMarkups } from '@/lib/export/drawing-markups-dxf';
+ import { mappedDxfUnderlayOptions } from '@/lib/export/drawing-vector-underlays';
+@@ -16,6 +18,7 @@ import { chSectionExportStem } from '@/lib/ch/section-export-name';
+ import { toast } from '@/components/ui/toast';
+ import { useTranslation, type UseTranslationResult } from '@/i18n';
  import {
 +  encodeDxfCp1252,
    GraphicOverrideEngine,
-   renderFrame,
-   renderTitleBlock,
-@@ -92,6 +95,9 @@ function buildScanSectionSvg(
+   exportToDXF,
+   type Drawing2D,
+@@ -31,6 +34,7 @@ import { useViewerStore } from '@/store';
+ import { buildDxfExportTransform, resolveDxfExportGeoreference } from '@/hooks/dxfExportGeoref';
+ import { createDxfDownload } from '@/hooks/dxfDownload';
+ export { rasterizeSvgToPngDataUrl, SHEET_PDF_DPI, MAX_SHEET_RASTER_PIXELS, MAX_SHEET_RASTER_DIMENSION_PX } from './drawing-svg-raster';
++import { rasterizeSvgToPngDataUrl } from './drawing-svg-raster';
+ import { chQpKopfzeilen } from '@/lib/ch/qp-kopfzeilen';
+ import type { ScanBandPoint } from '@/hooks/scanSectionMath';
+ import { svgExportScale } from '@/hooks/svgExportViewport';
+@@ -49,6 +53,9 @@ function tryDrawingSvg(generate: () => DrawingSvg | null): DrawingSvg | null {
  
  export interface UseDrawingExportParams {
    drawing: Drawing2D | null;
 +  /** Original store identity, separate from the reference-decorated drawing. */
 +  seriesDrawing?: Drawing2D | null;
 +  heightAnnotations?: readonly TextAnnotation2D[];
-   displayOptions: {
-     showHiddenLines: boolean;
-     scale: number;
-@@ -134,6 +140,7 @@ class NoNativeDrawingError extends Error { constructor() { super('No completed n
- /** A requested 1:N scale whose page layout is out of range (shown with the scale-specific message). */
- class InvalidPdfScaleError extends Error {}
+   /** Original cut before export bounds are expanded for underlays and references. */
+   sourceDrawing?: Drawing2D | null;
+   /** The preview's drawing before authored annotations expand the export bounds. */
+@@ -93,6 +100,7 @@ export interface NativeDrawingArtifact { blob: Blob; filename: string; warnings:
+ /** The panel's toolbar used to do nothing when no drawing was ready; it still does. */
+ class NoNativeDrawingError extends Error { constructor() { super('No completed native drawing is available.'); } }
  export interface UseDrawingExportResult {
 +  seriesExport: ChSeriesExportBridge | null;
    createSvgArtifact(): NativeDrawingArtifact;
    createDxfArtifact(): NativeDrawingArtifact;
    createPdfArtifact(scaleFactor?: number): Promise<NativeDrawingArtifact>;
-@@ -152,6 +159,8 @@ export interface UseDrawingExportResult {
+@@ -111,6 +119,8 @@ export interface UseDrawingExportResult {
  
  export function createDrawingExport({
    drawing: displayDrawing,
 +  seriesDrawing,
 +  heightAnnotations = [],
+   sourceDrawing = displayDrawing,
+   placementDrawing,
    displayOptions,
-   sectionPlane,
-   activePresetId,
-@@ -172,6 +181,7 @@ export function createDrawingExport({
- }: UseDrawingExportParams, services: { t: UseTranslationResult['t']; dimensionGraphicsAt: ExportDimensionGraphics; warn?: (message: string) => void }): UseDrawingExportResult {
-   // Screen exaggeration is excluded from SVG, DXF and PDF artefacts.
-   const drawing = chQpUndistorted(displayDrawing);
-+  const exportTextAnnotations = [...textAnnotations2D, ...heightAnnotations];
-   const { t, dimensionGraphicsAt } = services;
-   // Georef inputs for the DXF export (PR #1871 review, P1): placement edits
-   // applied in CesiumPlacementEditor live in `georefMutations` (per model
-@@ -387,9 +397,9 @@ export function createDrawingExport({
-     }
- 
-     // 6. DRAW TEXT ANNOTATIONS
--    if (textAnnotations2D.length > 0) {
-+    if (exportTextAnnotations.length > 0) {
-       svg += '  <g id="text-annotations">\n';
--      for (const annotation of textAnnotations2D) {
-+      for (const annotation of exportTextAnnotations) {
-         if (!annotation.text.trim()) continue;
-         const pt = { x: flipX ? -annotation.position.x : annotation.position.x, y: flipY ? -annotation.position.y : annotation.position.y };
-         const fontSize = mmToModel(2.5);
-@@ -638,6 +648,12 @@ export function createDrawingExport({
-     svg += elementTagsSvg(resolvedElementTags(drawing), modelToPaper, 3.5);
-     svg += dimensionsToSvg(dimensionGraphicsAt(1000 / scaleFactor, { flipX, flipY }), modelToPaper, (mm) => mm);
-     svg += '  </g>\n\n';
-+
-+    // Height labels are paper annotations and may extend beyond the geometric crop.
-+    for (const annotation of heightAnnotations) {
-+      const point = modelToPaper(annotation.position.x, annotation.position.y);
-+      svg += `<text x="${point.x.toFixed(4)}" y="${point.y.toFixed(4)}" font-size="2.5" fill="#174a68">${escapeXml(annotation.text)}</text>\n`;
-+    }
-     // Render frame (on top of drawing content)
-     const frameResult = renderFrame(activeSheet.paper, activeSheet.frame);
-     svg += frameResult.svgElements;
-@@ -691,7 +707,7 @@ export function createDrawingExport({
+@@ -173,6 +183,7 @@ export function createDrawingExport({
+     isPinned,
+     cachedSheetTransformRef,
+     userMarkups,
++    heightAnnotations,
+     writerDimensionGraphicsAt,
+     cutPolygonStyleContext,
+   });
+@@ -213,7 +224,7 @@ export function createDrawingExport({
    // excluded: it is a raster-like screen aid (tens of thousands of circles),
    // not vector content — SVG export carries it (opt-in) instead.
-   const getExportDimensionGraphics = (paperScale: number) => dimensionGraphicsAt(paperScale, sectionPlane.axis);
+   const getExportDimensionGraphics = (paperScale: number) => services.dimensionGraphicsAt(paperScale, sectionPlane.axis);
 -  const createDxfArtifact = (): NativeDrawingArtifact => {
 +  const createDxfSource = () => {
      if (!drawing) throw new NoNativeDrawingError();
      const isCustomPlane = sectionPlane.custom !== undefined;
      // Anchor-model effective georef, INCLUDING user placement edits
-@@ -725,6 +741,13 @@ export function createDrawingExport({
-       : 'ifc-lite section export - units: metres';
-     const metadataComment = [chUnitLine, ...chQpKopfzeilen()].join('\n');
-     const dxf = exportToDXF(drawing, {
-+      textLayers: heightAnnotations.length ? [{
+@@ -256,7 +267,14 @@ export function createDrawingExport({
+       // The traced scan outline (#6871) on its own layer, through the same
+       // georeference transform as the cut.
+       polylineLayers: [...(displayOptions.showScanSection ? scanOutlineDxfLayers(scanSection.outline) : []), ...markups.polylineLayers],
+-      textLayers: markups.textLayers, // text boxes, area labels, revision clouds (#12678)
++      // text boxes, area labels, revision clouds (#12678); Trassia: Hoehenbeschriftung des Querprofils auf eigener Ebene.
++      textLayers: [...markups.textLayers, ...(heightAnnotations.length ? [{
 +        name: 'IFC-ANNOTATION',
 +        color: '#174a68',
 +        texts: heightAnnotations.map(({ position, text }) => ({
 +          position, text, height: (displayOptions.scale || 100) * 2.5 / 1000,
 +        })),
-+      }] : [],
-       showHiddenLines: displayOptions.showHiddenLines,
-       coordinateTransform,
-       metadataComment,
-@@ -740,7 +763,11 @@ export function createDrawingExport({
++      }] : [])],
+       dimensions: writerDimensionGraphicsAt(displayOptions.scale, sectionPlane.axis),
+     });
+     // Trassia (audit finding M-11): a cut set at a station on an
+@@ -265,7 +283,11 @@ export function createDrawingExport({
      // name is kept for every other section, where it is the honest one.
      const stem = chSectionExportStem(sectionPlane.custom)
        ?? `section-${sectionPlane.axis}-${sectionPlane.position}`;
@@ -206,42 +312,37 @@ index cae1f76411443e70ef68ce4ad03326f206f5be75..30d72bb8f83d8fcf67639d43250fb591
      const warnings = artifact.hadUnmappable ? ['Some characters have no DXF R12 text encoding and were exported as "?".'] : [];
      for (const message of warnings) services.warn?.(message);
      return { blob: artifact.blob, filename: artifact.filename, warnings, georeferenced: isGeoreferenced };
-@@ -958,6 +985,12 @@ export function createDrawingExport({
-         doc.setLineDashPattern([], 0);
-         drawElementTagsPdf(doc, tagSnapshot, mapPoint);
-         drawDimensionsPdf(doc, dimensionSnapshot, mapPoint);
-+        doc.setFontSize(7);
-+        doc.setTextColor('#174a68');
-+        for (const annotation of heightAnnotations) {
-+          const point = mapPoint(annotation.position.x, annotation.position.y);
-+          if (isPagePoint(point)) doc.text(annotation.text, point.x, point.y);
-+        }
-         // v1 has no title block, so this filename is the SOLE record of the
-         // sheet's scale — round-tripping through Math.round() here would
-         // file a 1:99.5 export as "…-1-100", silently misreporting it (same
-@@ -1057,6 +1090,12 @@ export function createDrawingExport({
+@@ -283,6 +305,7 @@ export function createDrawingExport({
+       {
+         drawing,
+         placementDrawing,
++        heightAnnotations,
+         displayOptions,
+         sectionPlane,
+         sheetEnabled,
+@@ -378,6 +401,12 @@ export function createDrawingExport({
    };
  
    return {
 +    seriesExport: seriesDrawing && drawing ? {
 +      drawing: seriesDrawing,
-+      svg: () => sheetEnabled && activeSheet ? generateSheetSVG() : generateExportSVG(),
++      svg: () => (sheetEnabled && activeSheet ? generateSheetSVG() : generateExportSVG())?.svg ?? null,
 +      dxf: () => encodeDxfCp1252(createDxfSource().dxf).bytes,
 +      rasterize: async (svg, width, height) => (await rasterizeSvgToPngDataUrl(svg, width, height)).dataUrl,
 +    } : null,
      createSvgArtifact, createDxfArtifact, createPdfArtifact,
      getExportDimensionGraphics,
      formatDistance,
-@@ -1072,12 +1111,18 @@ function useDrawingExport(params: UseDrawingExportParams): UseDrawingExportResul
-   const models = useViewerStore(s => s.models); const anchor = useViewerStore(s => s.anchorModelIdOverride);
+@@ -394,12 +423,18 @@ function useDrawingExport(params: UseDrawingExportParams): UseDrawingExportResul
    const georef = useViewerStore(s => s.georefMutations); const revision = useViewerStore(s => s.mutationVersion);
    const dimensionGraphicsAt = useExportDimensionGraphics(params.measure2DResults);
+   // eslint-disable-next-line react-hooks/exhaustive-deps -- `params` is a new object each render, so every field is listed; models, anchor, georef and mutation views are read from the live store
 -  return useMemo(() => createDrawingExport(params, { t, dimensionGraphicsAt, warn: message => toast.info(message) }), [
 +  const labels = useChQpHeightAnnotations(params.seriesDrawing ?? params.drawing);
 +  const heightAnnotations = labels.length ? labels : undefined;
 +  const exporter = useMemo(() => createDrawingExport({ ...params, heightAnnotations },
 +    { t, dimensionGraphicsAt, warn: message => toast.info(message) }), [
-     t, dimensionGraphicsAt, models, anchor, georef, revision, params.drawing, params.displayOptions, params.sectionPlane,
+     t, dimensionGraphicsAt, models, anchor, georef, revision, params.drawing, params.sourceDrawing, params.placementDrawing, params.displayOptions, params.sectionPlane,
      params.activePresetId, params.entityColorMap, params.overridesEnabled, params.overrideEngine, params.measure2DResults,
      params.polygonArea2DResults, params.textAnnotations2D, params.cloudAnnotations2D, params.sheetEnabled, params.activeSheet,
 +    params.seriesDrawing, heightAnnotations,
@@ -253,55 +354,55 @@ index cae1f76411443e70ef68ce4ad03326f206f5be75..30d72bb8f83d8fcf67639d43250fb591
  export { useDrawingExport };
  export default useDrawingExport;
 diff --git a/apps/viewer/src/hooks/useDrawingGeneration.ts b/apps/viewer/src/hooks/useDrawingGeneration.ts
-index 588aee8b997cc1ff233d68ddea37363065186648..0772d5cc0c18d8e6c46462590fbe824814087b32 100644
+index b55f9f7ae9b38142ba112ae8ccca93fea2ffc714..bd900b7a064e8f2dcd1046ef916e1139ff6c9acb 100644
 --- a/apps/viewer/src/hooks/useDrawingGeneration.ts
 +++ b/apps/viewer/src/hooks/useDrawingGeneration.ts
-@@ -145,6 +145,8 @@ interface UseDrawingGenerationResult {
- }
- 
- import { chQpShapeDrawing, useChQpView } from '@/lib/ch/qp-corridor';
+@@ -43,6 +43,8 @@ import {
+ } from '@/lib/drawing/drawing-instanced-presence';
+ import { getGlobalRenderer } from '@/lib/renderer-ref';
+ import { chQpSymboleFormen, useChQpView } from '@/lib/ch/qp-corridor';
 +import { useChDrawingRect } from '@/lib/ch/zeichnung-ausschnitt';
 +import { useChSeriesGenerationRequest } from '@/lib/ch/qp-serie-export';
- import { corridorPlanRect, chCorridorDrawingSource } from '@/lib/ch/qp-prefilter';
- 
- export function useDrawingGeneration({
-@@ -168,6 +170,8 @@ export function useDrawingGeneration({
+ import { corridorPlanRect } from '@/lib/ch/qp-prefilter';
+ import {
+   resolveCachedSymbolicLines,
+@@ -89,6 +91,8 @@ export function useDrawingGeneration({
    const structuralViewMode = useViewerStore((s) => s.structuralViewMode);
    const retypedClasses = useRetypedClasses();
    const chQp = useChQpView();
 +  const chRect = useChDrawingRect();
 +  const chSeriesGeneration = useChSeriesGenerationRequest();
-   // Subscribe to all provenance channels so pending → standalone/explicit retriggers the drawing.
-   const { context: drawingRtcContext, key: drawingRtcContextKey } =
-     useDrawingRtcContext(ifcDataStore);
-@@ -840,7 +844,7 @@ export function useDrawingGeneration({
+   const materialMutationKey = useMaterialJoinMutationKey((ifcDataStore as IfcDataStore | null) ?? null);
+   const publishDrawingWithPlanSymbols = usePlanOpeningMetadataSync(drawing, setDrawing);
+   const symbolicStore = useViewerStore((s) => {
+@@ -274,7 +278,7 @@ export function useDrawingGeneration({
+       if (!generated || !isCurrent()) return;
+       assertInstancedReady(useViewerStore.getState(), getGlobalRenderer(), instancedAtStart);
+       publishDrawingWithPlanSymbols(
+-        generated.drawing, chQpSymboleFormen(generated.planSymbols, chQp, Boolean(sectionPlane.custom)),
++        generated.drawing, chQpSymboleFormen(generated.planSymbols, chQp, Boolean(sectionPlane.custom), chRect),
+         { store: symbolicStore, entities: generated.authoredSymbols }, sectionPlane, recordTrueNorth,
+       );
  
-         completedDrawing = hybridDrawing;
-       }
--      completedDrawing = chQpShapeDrawing(completedDrawing, chQp, Boolean(sectionPlane.custom));
-+      completedDrawing = chQpShapeDrawing(completedDrawing, chQp, Boolean(sectionPlane.custom), chRect);
-       setDrawing(completedDrawing, sectionPlane); markActiveDrawingGenerationCompleted(completedDrawing);
- 
-       // Remember the SectionConfig that produced this view so the markup
-@@ -878,6 +882,7 @@ export function useDrawingGeneration({
-     drawingRtcContext,
-     drawingRtcContextKey,
+@@ -303,6 +307,7 @@ export function useDrawingGeneration({
+     symbolicStore,
+     sectionPlane,
      chQp,
 +    chRect,
-     setDrawing,
-     setDrawingStatus,
-     setDrawingProgress,
-@@ -970,7 +975,7 @@ export function useDrawingGeneration({
+     displayOptions,
+     typeVisibility, structuralViewMode, retypedClasses,
+     combinedHiddenIds,
+@@ -340,7 +345,7 @@ export function useDrawingGeneration({
    }, [queue]);
    useEffect(() => {
      const plane = JSON.stringify([sectionPlane.axis, sectionPlane.position, sectionPlane.flipped,
 -      sectionPlane.custom, chQp.key]);
 +      sectionPlane.custom, chQp.key, chRect, chSeriesGeneration]);
      const inputs = [geometryResult, geometryResult?.meshes.length, ifcDataStore,
-       displayOptions, typeVisibility, structuralViewMode, retypedClasses, combinedHiddenIds, combinedIsolatedIds,
+       displayOptions, typeVisibility, structuralViewMode, retypedClasses, materialMutationKey, combinedHiddenIds, combinedIsolatedIds,
        computedIsolatedIds, models, drawingRtcContextKey, isGeometryHeld(useViewerStore.getState()), instancedRevision];
 diff --git a/apps/viewer/src/lib/drawing/export-native-drawing.ts b/apps/viewer/src/lib/drawing/export-native-drawing.ts
-index 52168070a08c7b1349b21df13cb9a7a903abb964..30f9664c8392dffce1449e0f5f6b9e0a83e55de8 100644
+index 4799f863dc49ef49829a40a1f0060b328f20d5cb..db73b35d9edce6ae818458d0745c163665ce4655 100644
 --- a/apps/viewer/src/lib/drawing/export-native-drawing.ts
 +++ b/apps/viewer/src/lib/drawing/export-native-drawing.ts
 @@ -17,6 +17,12 @@ import { currentDrawingRuntime } from './drawing-runtime';
@@ -355,8 +456,34 @@ index 52168070a08c7b1349b21df13cb9a7a903abb964..30f9664c8392dffce1449e0f5f6b9e0a
      } finally { options.signal?.removeEventListener('abort', abort); tracer.dispose(); }
    }
    current();
--  const exporter = createDrawingExport({ drawing, displayOptions: s.drawing2DDisplayOptions, sectionPlane: plane,
-+  const exporter = createDrawingExport({ drawing, heightAnnotations, displayOptions: s.drawing2DDisplayOptions, sectionPlane: plane,
+-  const exporter = createDrawingExport({ drawing, sourceDrawing: source, displayOptions: s.drawing2DDisplayOptions, sectionPlane: plane,
++  const exporter = createDrawingExport({ drawing, heightAnnotations, sourceDrawing: source, displayOptions: s.drawing2DDisplayOptions, sectionPlane: plane,
      activePresetId: s.activePresetId, entityColorMap: drawingEntityColors(geometry), overridesEnabled: s.overridesEnabled,
      overrideEngine: new GraphicOverrideEngine(s.getActiveOverrideRules()), measure2DResults: s.measure2DResults,
      polygonArea2DResults: s.polygonArea2DResults, textAnnotations2D: s.textAnnotations2D, cloudAnnotations2D: s.cloudAnnotations2D,
+diff --git a/packages/drawing-2d/src/dxf/index.ts b/packages/drawing-2d/src/dxf/index.ts
+index 0a13cac598e2bc57709f4c177ab0cf810b15fdf5..c154410fdd1ef81b4fef4d4ba4b093bf02789ce1 100644
+--- a/packages/drawing-2d/src/dxf/index.ts
++++ b/packages/drawing-2d/src/dxf/index.ts
+@@ -16,7 +16,7 @@ import { parseDxf } from './parser.js';
+ import { convertDxfToUnderlay } from './convert.js';
+ import type { DxfUnderlay } from './types.js';
+ 
+-export { parseDxf, decodeDxfText, stripMtextFormatting } from './parser.js';
++export { parseDxf, readDxfPairs, decodeDxfText, stripMtextFormatting } from './parser.js';
+ export { convertDxfToUnderlay } from './convert.js';
+ export { applyDxfPlacement } from './types.js';
+ export { aciToCss } from './aci-colors.js';
+diff --git a/packages/drawing-2d/src/dxf/parser.ts b/packages/drawing-2d/src/dxf/parser.ts
+index 34cde426bfcd3836621841ba113d0d74542913cf..02e625e89551354f117e0cff6e974cf29a1c6ccc 100644
+--- a/packages/drawing-2d/src/dxf/parser.ts
++++ b/packages/drawing-2d/src/dxf/parser.ts
+@@ -50,7 +50,7 @@ const MAX_ENTITIES = 500_000;
+ const GROUP_CODE_RE = /^-?\d+$/;
+ 
+ /** Split an ASCII DXF file into (code, value) pairs. */
+-function readDxfPairs(text: string): DxfPair[] {
++export function readDxfPairs(text: string): DxfPair[] {
+   if (text.startsWith(BINARY_DXF_SENTINEL)) {
+     throw new Error('Binary DXF files are not supported; re-save as ASCII DXF.');
+   }

@@ -1,41 +1,14 @@
-diff --git a/apps/viewer/src/hooks/useIfcLoader.ts b/apps/viewer/src/hooks/useIfcLoader.ts
-index b3de4071900e1100103ab233fe3d3ed09fbab38b..b1a85bcea8901184fc1de55e5dfbbeaf14cf32ab 100644
---- a/apps/viewer/src/hooks/useIfcLoader.ts
-+++ b/apps/viewer/src/hooks/useIfcLoader.ts
-@@ -543,9 +543,16 @@ export function useIfcLoader() {
-         // A complete model carries its identity (#7022); the pass ran beside the load.
-         const sourceContentHash = await trace.span('finalize.identityWait', () => placementIdentity);
-         if (isStale()) return;
-+        const loadState = patch?.loadState ?? 'complete';
-+        const finalizedLoadState = {
-+          loadState,
-+          geometryLoadState: loadState === 'complete' ? 'complete' as const : undefined,
-+          cacheState: patch?.cacheState ?? 'none' as const,
-+          loadError: patch?.loadError ?? null,
-+        };
-         const staged = previousModels !== null;
-         if (staged && (
--          (patch?.loadState ?? 'complete') !== 'complete' || !dataStore || !geometryResult
-+          loadState !== 'complete' || !dataStore || !geometryResult
-           || !publishStagedPrimary(true)
-         )) return;
-         // Ordering notice (issue #1804): alignment is baked into a scan at
-@@ -629,6 +636,7 @@ export function useIfcLoader() {
-             landXmlDocument: patch?.landXmlDocument,
-             sourceSchema: patch?.sourceSchema,
-             geometryResult,
-+            ...finalizedLoadState,
-             visible: target.visible ?? true,
-             collapsed: target.collapsed ?? (useViewerStore.getState().models.size > 0),
-             schemaVersion,
-@@ -686,9 +694,7 @@ export function useIfcLoader() {
-           schemaVersion,
-           idOffset,
-           maxExpressId,
--          loadState: patch?.loadState ?? 'complete',
--          cacheState: patch?.cacheState ?? 'none',
--          loadError: patch?.loadError ?? null,
-+          ...finalizedLoadState,
-           pointCloudHandleId: patch?.pointCloudHandleId, gaussianSplat: patch?.gaussianSplat,
-           ...(patch?.spatialReference ? { spatialReference: patch.spatialReference } : {}),
-           ...buildModelLoadReportPatch(loadDiagnostics, format, patch, omittedTypeRecords),
+diff --git a/apps/viewer/src/hooks/ingest/modelFinalize.ts b/apps/viewer/src/hooks/ingest/modelFinalize.ts
+index 5d2a867672cb0ba10acf8cc59e3b53411878176e..615c0200c69e33bd0d4a917c4fdfd321f36f11f8 100644
+--- a/apps/viewer/src/hooks/ingest/modelFinalize.ts
++++ b/apps/viewer/src/hooks/ingest/modelFinalize.ts
+@@ -207,6 +207,9 @@ export function createModelFinalizer(ctx: ModelFinalizerContext): FinalizeModel
+         landXmlDocument: patch?.landXmlDocument,
+         sourceSchema: patch?.sourceSchema,
+         geometryResult,
++        // Trassia (0094): a federated model states its load result like a primary, so readiness gates can read it.
++        loadState: patch?.loadState ?? 'complete', geometryLoadState: 'complete',
++        cacheState: patch?.cacheState ?? 'none', loadError: patch?.loadError ?? null,
+         visible: target.visible ?? true,
+         collapsed: target.collapsed ?? (useViewerStore.getState().models.size > 0),
+         schemaVersion,

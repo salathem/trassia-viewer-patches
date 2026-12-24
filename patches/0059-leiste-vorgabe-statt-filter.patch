@@ -1,26 +1,49 @@
+diff --git a/apps/viewer/src/components/viewer/sidebar/CustomizeSidebar.regression.test.tsx b/apps/viewer/src/components/viewer/sidebar/CustomizeSidebar.regression.test.tsx
+index 8ce15beea3edd589a1c57c2cb62bdf48222d2484..75c9400fbb65b35d4ebb1d4331b58c08021ab487 100644
+--- a/apps/viewer/src/components/viewer/sidebar/CustomizeSidebar.regression.test.tsx
++++ b/apps/viewer/src/components/viewer/sidebar/CustomizeSidebar.regression.test.tsx
+@@ -3,6 +3,7 @@
+  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
+ 
+ import '@/test/setup-dom.js';
++import '@/lib/ch/test-vollmodus'; // Trassia: prueft den unveraenderten Upstream (?voll=1)
+ import 'fake-indexeddb/auto';
+ import { TooltipProvider } from '@/components/ui/tooltip';
+ import { installLayout } from '@/test/dom-layout.js';
 diff --git a/apps/viewer/src/lib/panels/layout-migration.ts b/apps/viewer/src/lib/panels/layout-migration.ts
-index 1b98e74005d724073634118ce03548595df841a6..f2def5f7a7788bc91e8b2e5b501b9807e75d8560 100644
+index 33b0d971599d2f338409840bbd2dfc6c889656f7..462102af31c545102262d01b99f81332b9a3df20 100644
 --- a/apps/viewer/src/lib/panels/layout-migration.ts
 +++ b/apps/viewer/src/lib/panels/layout-migration.ts
 @@ -23,6 +23,7 @@
   */
  
- import { WORKSPACE_PANELS, PANEL_GROUPS, SIDEBAR_DEFAULT_WIDTH_PCT, getPanelDef, isWorkspacePanelId, migratePanelId, type WorkspacePanelId } from './registry';
-+import { chLeisteStandardVersteckt } from '@/lib/ch/modus';
+ import { WORKSPACE_PANELS, PANEL_GROUPS, CURATED_RAIL_IDS, SIDEBAR_DEFAULT_WIDTH_PCT, getPanelDef, isWorkspacePanelId, migratePanelId, type WorkspacePanelId } from './registry';
++import { chLeisteStandardVersteckt, chTrassiaModusImBrowser } from '@/lib/ch/modus';
  
  export type SidebarMode = 'expanded' | 'collapsed';
  
-@@ -89,7 +90,7 @@ const PRE_GROUP_DEFAULT_ORDER: readonly WorkspacePanelId[] = [
+@@ -124,7 +125,9 @@ export function isDefaultSidebarOrder(order: readonly WorkspacePanelId[]): boole
  
  export function defaultSidebarLayout(): StoredSidebarLayout {
    return { version: SIDEBAR_LAYOUT_VERSION, mode: 'expanded', widthPct: defaultWidthPct(),
--    order: [...DEFAULT_SIDEBAR_ORDER], hiddenIds: [], preserved: [] };
-+    order: [...DEFAULT_SIDEBAR_ORDER], hiddenIds: chLeisteStandardVersteckt(DEFAULT_SIDEBAR_ORDER), preserved: [] };
+-    order: [...DEFAULT_SIDEBAR_ORDER], hiddenIds: [], pinnedIds: [...CURATED_RAIL_IDS], preserved: [] };
++    order: [...DEFAULT_SIDEBAR_ORDER], hiddenIds: chLeisteStandardVersteckt(DEFAULT_SIDEBAR_ORDER),
++    // Trassia mode: the customer rail is the unhidden set, not upstream's curated pins.
++    pinnedIds: chTrassiaModusImBrowser() ? null : [...CURATED_RAIL_IDS], preserved: [] };
  }
  
  export function clampSidebarWidth(pct: number): number {
+@@ -329,7 +332,7 @@ export function migrateSidebarLayout(raw: unknown, fallbackMode: SidebarMode = '
+     pinnedIds = null;
+   } else {
+     const hasPreservedPins = restoredPlacements.some((p) => p.pinned) || preserved.some((p) => p.pinned);
+-    pinnedIds = (hiddenIds.size === 0 && isDefaultSidebarOrder(order)) || hasPreservedPins
++    pinnedIds = (!chTrassiaModusImBrowser() && hiddenIds.size === 0 && isDefaultSidebarOrder(order)) || hasPreservedPins
+       ? CURATED_RAIL_IDS.filter((id) => !hiddenIds.has(id) || id === 'properties')
+       : null;
+   }
 diff --git a/apps/viewer/src/lib/panels/layout-persistence.ts b/apps/viewer/src/lib/panels/layout-persistence.ts
-index 3a416f3321b13e8e99fed56a57212d57acd5e144..9f59d072f2721bde644ed2ce6feb0ba247cba4a3 100644
+index 49ce6d0abbd1dfedd2806cd55c8a629d51a91697..8de304eadce6fa9bc0622367a79b14d7958b208c 100644
 --- a/apps/viewer/src/lib/panels/layout-persistence.ts
 +++ b/apps/viewer/src/lib/panels/layout-persistence.ts
 @@ -10,8 +10,9 @@
@@ -34,7 +57,7 @@ index 3a416f3321b13e8e99fed56a57212d57acd5e144..9f59d072f2721bde644ed2ce6feb0ba2
  
  export const SIDEBAR_LAYOUT_KEY = 'ifc-lite:sidebar-layout-v1';
  export const LAYOUT_BACKUP_KEY = 'ifc-lite:sidebar-layout-backup-v1';
-@@ -31,37 +32,39 @@ function storage(): Storage | null {
+@@ -33,17 +34,18 @@ function storage(): Storage | null {
    catch (error) { console.warn('[sidebar] Layout storage is unavailable:', error); return null; }
  }
  
@@ -45,44 +68,33 @@ index 3a416f3321b13e8e99fed56a57212d57acd5e144..9f59d072f2721bde644ed2ce6feb0ba2
    catch (error) { console.warn('[sidebar] Failed to read layout storage:', error); return null; }
  }
  
- export function writeSidebarLayout(layout: StoredSidebarLayout, beforeImport = false): boolean {
+ export function writeSidebarLayout(layout: StoredSidebarLayout, backupMode: boolean | 'never' = false): boolean {
    const store = storage();
    if (!store) return typeof window === 'undefined';
 +  const layoutKey = chLeisteSpeicherSchluessel(SIDEBAR_LAYOUT_KEY);
-+  const compatKey = chLeisteSpeicherSchluessel(LAYOUT_COMPAT_KEY);
-   let previousCompanion: string | null = null;
-   let companionWritten = false;
+   const rollbackCompanions: Array<[string, string | null]> = [];
    try {
 -    const original = store.getItem(SIDEBAR_LAYOUT_KEY);
 +    const original = store.getItem(layoutKey);
-     if (original !== null) {
+     if (backupMode !== 'never' && original !== null) {
        let parsed: unknown;
        try { parsed = JSON.parse(original); }
-       catch (error) { console.warn('[sidebar] Preserving unreadable original layout:', error); parsed = ''; }
-       if ((beforeImport || migrateSidebarLayout(parsed).changes.length > 0) && !backupOriginal(original)) return false;
+@@ -51,12 +53,12 @@ export function writeSidebarLayout(layout: StoredSidebarLayout, backupMode: bool
+       if ((backupMode || migrateSidebarLayout(parsed).changes.length > 0) && !backupOriginal(original)) return false;
      }
--    previousCompanion = store.getItem(LAYOUT_COMPAT_KEY);
-+    previousCompanion = store.getItem(compatKey);
      const serialized = JSON.stringify(layout);
--    store.setItem(LAYOUT_COMPAT_KEY, serialized);
-+    store.setItem(compatKey, serialized);
-     companionWritten = true;
+-    for (const key of [LAYOUT_COMPAT_KEY, LAYOUT_PINS_COMPAT_KEY]) {
++    for (const key of [chLeisteSpeicherSchluessel(LAYOUT_COMPAT_KEY), chLeisteSpeicherSchluessel(LAYOUT_PINS_COMPAT_KEY)]) {
+       const prev = store.getItem(key);
+       store.setItem(key, serialized);
+       rollbackCompanions.push([key, prev]);
+     }
 -    store.setItem(SIDEBAR_LAYOUT_KEY, serialized);
 +    store.setItem(layoutKey, serialized);
      return true;
    } catch (error) {
      // Quota / private mode: the layout just won't persist this session.
-     console.warn('[sidebar] failed to persist layout:', error);
-     if (companionWritten) {
-       try {
--        if (previousCompanion === null) store.removeItem(LAYOUT_COMPAT_KEY);
--        else store.setItem(LAYOUT_COMPAT_KEY, previousCompanion);
-+        if (previousCompanion === null) store.removeItem(compatKey);
-+        else store.setItem(compatKey, previousCompanion);
-       } catch (rollbackError) {
-         console.warn('[sidebar] failed to restore rollback placements:', rollbackError);
-       }
-@@ -110,7 +113,7 @@ export function queueLayoutChanges(changes: readonly LayoutChange[]): LayoutChan
+@@ -157,7 +159,7 @@ export function queueLayoutChanges(changes: readonly LayoutChange[]): LayoutChan
    for (const change of changes) merged.set(layoutChangeKey(change), change);
    const list = [...merged.values()];
    try {
@@ -91,7 +103,7 @@ index 3a416f3321b13e8e99fed56a57212d57acd5e144..9f59d072f2721bde644ed2ce6feb0ba2
    } catch (error) {
      console.warn('[sidebar] failed to persist the layout notice:', error);
    }
-@@ -119,7 +122,7 @@ export function queueLayoutChanges(changes: readonly LayoutChange[]): LayoutChan
+@@ -166,7 +168,7 @@ export function queueLayoutChanges(changes: readonly LayoutChange[]): LayoutChan
  
  export function clearLayoutNotice(): void {
    try {
@@ -100,7 +112,7 @@ index 3a416f3321b13e8e99fed56a57212d57acd5e144..9f59d072f2721bde644ed2ce6feb0ba2
    } catch (error) {
      console.warn('[sidebar] failed to clear the layout notice:', error);
    }
-@@ -144,7 +147,7 @@ function backupOriginal(raw: string): boolean {
+@@ -191,7 +193,7 @@ function backupOriginal(raw: string): boolean {
    try {
      const store = storage();
      if (!store) return false;
@@ -109,7 +121,7 @@ index 3a416f3321b13e8e99fed56a57212d57acd5e144..9f59d072f2721bde644ed2ce6feb0ba2
      return true;
    } catch (error) {
      console.warn('[sidebar] failed to back up the layout before migration:', error);
-@@ -154,7 +157,9 @@ function backupOriginal(raw: string): boolean {
+@@ -201,7 +203,9 @@ function backupOriginal(raw: string): boolean {
  
  /** Boot read: migrate, back up the original if anything changed, stamp v2. */
  export function loadSidebarLayout(): { layout: StoredSidebarLayout; pending: LayoutChange[] } {
@@ -120,7 +132,7 @@ index 3a416f3321b13e8e99fed56a57212d57acd5e144..9f59d072f2721bde644ed2ce6feb0ba2
    if (raw === null) return { layout: migrateSidebarLayout(null).layout, pending: readPendingLayoutChanges() };
    let parsed: unknown;
    try {
-@@ -163,7 +168,11 @@ export function loadSidebarLayout(): { layout: StoredSidebarLayout; pending: Lay
+@@ -210,7 +214,13 @@ export function loadSidebarLayout(): { layout: StoredSidebarLayout; pending: Lay
      console.warn('[sidebar] keeping a backup of an unreadable layout:', error);
      parsed = '';
    }
@@ -129,7 +141,21 @@ index 3a416f3321b13e8e99fed56a57212d57acd5e144..9f59d072f2721bde644ed2ce6feb0ba2
 +  const migration = migrateSidebarLayout(inherited ? parsed : withRollbackPlacements(parsed));
 +  if (inherited) {
 +    migration.layout.hiddenIds = chLeisteUeberfuehren(migration.layout.hiddenIds, DEFAULT_SIDEBAR_ORDER);
++    // Upstream's pinned rail belongs to the full mode; the customer rail follows `hiddenIds`.
++    migration.layout.pinnedIds = null;
 +  }
    if (migration.changes.length > 0) {
      // Never overwrite the rollback source when the backup could not be saved.
      writeSidebarLayout(migration.layout);
+diff --git a/apps/viewer/src/store/slices/sidebarSlice.layout-migration.test.ts b/apps/viewer/src/store/slices/sidebarSlice.layout-migration.test.ts
+index 179d498ccae9fcb7a1d8583ce65d035593ff6167..de46e4bba21d9194fe334aa7af2db9d16b4e3a2a 100644
+--- a/apps/viewer/src/store/slices/sidebarSlice.layout-migration.test.ts
++++ b/apps/viewer/src/store/slices/sidebarSlice.layout-migration.test.ts
+@@ -2,6 +2,7 @@
+  * License, v. 2.0. If a copy of the MPL was not distributed with this
+  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
+ import '@/test/setup-dom.js';
++import '@/lib/ch/test-vollmodus'; // Trassia: prueft den unveraenderten Upstream (?voll=1)
+ import test, { afterEach } from 'node:test';
+ import assert from 'node:assert/strict';
+ import { createStore } from 'zustand/vanilla';

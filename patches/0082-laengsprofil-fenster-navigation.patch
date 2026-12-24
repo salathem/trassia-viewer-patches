@@ -1,20 +1,20 @@
 diff --git a/apps/viewer/src/components/viewer/ViewportContainer.tsx b/apps/viewer/src/components/viewer/ViewportContainer.tsx
-index a87620088af9585784df566613103cb880a7e6ea..e07fcb6701b38518094680f4da5259b10ddc21ed 100644
+index 5875b8e586fbd17209cf38c4bcf63176fc054732..fc4a6f9d42802074752fc29d8aa5a5ad56ab049b 100644
 --- a/apps/viewer/src/components/viewer/ViewportContainer.tsx
 +++ b/apps/viewer/src/components/viewer/ViewportContainer.tsx
-@@ -33,6 +33,7 @@ import { AnnotationLayer } from './annotations/AnnotationLayer';
- import { CollabPresenceLayer } from './CollabPresenceLayer';
- import { MeasurementSceneLayer } from './scene/MeasurementSceneLayer';
- import { BasepointOverlay } from './BasepointOverlay';
+@@ -25,6 +25,7 @@ import { HudItem } from '@/components/viewport-ui/hud/HudItem';
+ import { Spinner } from '@/components/ui/spinner';
+ import { VisibilityChips } from '@/components/viewport-ui/hud/VisibilityChips';
+ import { ToolOverlays } from './ToolOverlays';
 +import { ChLaengsschnittNavigationMarker } from './ChLaengsschnittNavigationMarker';
  import { StructuralGlyphLayer } from './structural/StructuralGlyphLayer';
- import { SceneOverlayRoot } from '@/components/viewport-ui/scene';
+ import { SceneOverlayRoot } from '@/components/viewport-ui/scene/SceneOverlayRoot';
  import { DrawingRuntimeHost } from './drawing/DrawingRuntimeHost';
-@@ -800,6 +801,7 @@ function ViewportContainerLive() {
-         <CollabPresenceLayer />
-         {bcfOverlayVisible && <BCFOverlay />}
-         <BasepointOverlay />
+@@ -333,6 +334,7 @@ function ViewportContainerLive() {
+         <CollabPresenceLayerHost />
+         {bcfOverlayVisible && <Suspense fallback={null}><BCFOverlay /></Suspense>}
+         <BasepointOverlayHost />
 +        <ChLaengsschnittNavigationMarker />
          <StructuralGlyphLayer isolatedIds={computedIsolatedIds} />
-         <ZoneOverlay />
-         <MeasurementSceneLayer />
+         <ZoneOverlayHost />
+         <MeasurementSceneLayerHost />
