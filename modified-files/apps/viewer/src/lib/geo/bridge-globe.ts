@@ -19,8 +19,7 @@ import { buildLinearizedViewerToEcefMatrix } from './cesium-viewer-frame';
 import { shouldApplyGeoidUndulation } from './cesium-placement';
 import { egm96Undulation } from '@ifc-lite/geo';
 // Trassia (V-WELT-FIX-2): in dieser Szene ist die Cesium-Hoehenachse LN02.
-import { chCesiumGeoidAnteil } from '@/lib/ch/kontext/hoehenbezug';
-import { chSwisstopoSr } from '@/lib/ch/kontext/swisstopo-hoehe';
+import { chCesiumGeoidAnteil, chSchweizerNetz } from '@/lib/ch/kontext/hoehenbezug';
 
 export interface BridgeGlobe {
   mapping: GeoMapping;
@@ -35,7 +34,7 @@ export interface BridgeGlobe {
 export function createBridgeGlobe(args: {
   projDef: string;
   mapConversion: MapConversion;
-  projectedCRS: Pick<ProjectedCRS, 'mapUnitScale'> & Partial<Pick<ProjectedCRS, 'name'>>;
+  projectedCRS: Pick<ProjectedCRS, 'mapUnitScale'> & Partial<Pick<ProjectedCRS, 'name' | 'wellKnownText'>>;
   lengthUnitScale: number;
   origin: CesiumModelOriginInfo;
   coordinateInfo: CoordinateInfo | undefined;
@@ -46,7 +45,7 @@ export function createBridgeGlobe(args: {
   // The same geoid decision `computeCesiumModelOrigin` made for the anchor.
   // Trassia (V-WELT-FIX-2): im Schweizer Rahmen traegt die Umgebung LN02; wie am Anker
   // (`computeCesiumModelOrigin`) faellt auch die Geoidneigung ueber das Areal weg.
-  const schweiz = chSwisstopoSr(args.projectedCRS.name) !== null;
+  const schweiz = chSchweizerNetz(args.projectedCRS) !== null;
   const geoid = shouldApplyGeoidUndulation(args.heightsAreEllipsoidal) && chCesiumGeoidAnteil(1, schweiz) !== 0
     ? egm96Undulation : () => 0;
   const mapping = createGeoMapping({

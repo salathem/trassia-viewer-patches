@@ -127,7 +127,7 @@ export function ModelHeaderRow({
         <FileBox className="h-3.5 w-3.5 text-primary shrink-0" />
         <Tooltip>
           <TooltipTrigger asChild>
-            <span tabIndex={0} className="flex-1 min-w-0 text-sm truncate ml-1.5 text-foreground">
+            <span className="flex-1 min-w-0 text-sm truncate ml-1.5 text-foreground">
               {node.name}
             </span>
           </TooltipTrigger>

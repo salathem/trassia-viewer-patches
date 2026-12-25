@@ -64,7 +64,7 @@ index 0b7a7621ec800c4f81b3b09a8e45aee9135a6180..5875b8e586fbd17209cf38c4bcf63176
      </div>
    );
 diff --git a/apps/viewer/src/hooks/ingest/dxfIngest.ts b/apps/viewer/src/hooks/ingest/dxfIngest.ts
-index d32a2fe85697e5f7269ee09485eb7d3851a9e921..951bf97e1177e856eaa7e10e010bb0f0382b2e61 100644
+index d32a2fe85697e5f7269ee09485eb7d3851a9e921..ca19050e31322c6dee95ea203acfa21850616b32 100644
 --- a/apps/viewer/src/hooks/ingest/dxfIngest.ts
 +++ b/apps/viewer/src/hooks/ingest/dxfIngest.ts
 @@ -48,6 +48,7 @@
@@ -80,7 +80,7 @@ index d32a2fe85697e5f7269ee09485eb7d3851a9e921..951bf97e1177e856eaa7e10e010bb0f0
  export async function ingestDxfFile(file: File, options: DxfIngestOptions = {}): Promise<string | null> {
    const capturedOptions = structuredClone(options);
 +  if (useViewerStore.getState().cesiumEnabled) {
-+    chDxfWorldQueue(file);
++    chDxfWorldQueue(file, capturedOptions.units);
 +    return null;
 +  }
    let text: string;

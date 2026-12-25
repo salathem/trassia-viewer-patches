@@ -1,5 +1,5 @@
 diff --git a/apps/viewer/src/components/viewer/hierarchy/ModelHeaderRow.tsx b/apps/viewer/src/components/viewer/hierarchy/ModelHeaderRow.tsx
-index c4da80316474c7ca0fb29482934f3962ff48bee3..d58d140560e93ae03a82cbbce870a9ba2f4f1729 100644
+index c4da80316474c7ca0fb29482934f3962ff48bee3..a12905bedc9e000ee5f4e378da7b7b30d05780cd 100644
 --- a/apps/viewer/src/components/viewer/hierarchy/ModelHeaderRow.tsx
 +++ b/apps/viewer/src/components/viewer/hierarchy/ModelHeaderRow.tsx
 @@ -125,9 +125,14 @@ export function ModelHeaderRow({
@@ -11,7 +11,7 @@ index c4da80316474c7ca0fb29482934f3962ff48bee3..d58d140560e93ae03a82cbbce870a9ba
 -        </span>
 +        <Tooltip>
 +          <TooltipTrigger asChild>
-+            <span tabIndex={0} className="flex-1 min-w-0 text-sm truncate ml-1.5 text-foreground">
++            <span className="flex-1 min-w-0 text-sm truncate ml-1.5 text-foreground">
 +              {node.name}
 +            </span>
 +          </TooltipTrigger>

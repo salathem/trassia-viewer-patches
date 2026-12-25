@@ -63,7 +63,7 @@ const METERS_PER_UNIT = {m:1,mm:0.001,cm:0.01,ft:0.3048,in:0.0254};
 export async function ingestDxfFile(file: File, options: DxfIngestOptions = {}): Promise<string | null> {
   const capturedOptions = structuredClone(options);
   if (useViewerStore.getState().cesiumEnabled) {
-    chDxfWorldQueue(file);
+    chDxfWorldQueue(file, capturedOptions.units);
     return null;
   }
   let text: string;

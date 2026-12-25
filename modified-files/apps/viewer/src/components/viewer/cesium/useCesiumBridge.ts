@@ -20,7 +20,6 @@
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import { useViewerStore } from '@/store';
 import { CH_AUTOMATIC_TERRAIN_HEIGHT, chQueryTerrainHeight } from '@/lib/ch/kontext/terrain-policy';
-import { chSwisstopoSr } from '@/lib/ch/kontext/swisstopo-hoehe';
 import type { MapConversion, ProjectedCRS } from '@ifc-lite/parser';
 import type { CoordinateInfo } from '@ifc-lite/geometry';
 import { createCesiumBridge, type CesiumBridge } from '@/lib/geo/cesium-bridge';
@@ -33,7 +32,7 @@ import { egm96Undulation } from '@ifc-lite/geo';
 import { bendsAwayFromAnchorPlane } from '@/lib/geo/globe-placement';
 import { holdCameraY, type ViewerHeightFrame } from '@/lib/geo/viewer-up-scale';
 // Trassia (V-WELT-FIX-2): in dieser Szene ist die Cesium-Hoehenachse LN02.
-import { chCesiumGeoidAnteil } from '@/lib/ch/kontext/hoehenbezug';
+import { chCesiumGeoidAnteil, chSchweizerNetz } from '@/lib/ch/kontext/hoehenbezug';
 import { getGlobalRenderer } from '@/hooks/useBCF';
 import { getCesiumModule } from './cesium-module';
 import type { CesiumViewerLifetime } from './cesium-viewer-lifetime';
@@ -165,7 +164,7 @@ export function useCesiumBridge({
         setGlobePlacementStatus(null);
         return;
       }
-      const swissFrame = chSwisstopoSr(projectedCRS.name) !== null;
+      const swissFrame = chSchweizerNetz(projectedCRS) !== null;
       const queryAt = async (bridge: CesiumBridge, conversion: MapConversion) => {
         if (!CH_AUTOMATIC_TERRAIN_HEIGHT) return null;
         try {

@@ -18,8 +18,7 @@ import { getEffectiveAxisScales, resolveMapUnitToMetreScale } from './geo-scale'
 import { shouldApplyGeoidUndulation } from './cesium-placement';
 import { resolveMapAxisDirection } from './map-axis-direction';
 // Trassia (V-WELT-FIX-2): in dieser Szene ist die Cesium-Hoehenachse LN02.
-import { chCesiumGeoidAnteil } from '@/lib/ch/kontext/hoehenbezug';
-import { chSwisstopoSr } from '@/lib/ch/kontext/swisstopo-hoehe';
+import { chCesiumGeoidAnteil, chSchweizerNetz } from '@/lib/ch/kontext/hoehenbezug';
 
 export interface GeodesicPosition {
   longitude: number;
@@ -114,7 +113,7 @@ export async function computeCesiumModelOrigin(
     // Undulation von der Umgebung abheben. Begruendung und Messung:
     // `lib/ch/kontext/hoehenbezug.ts`.
     const geoidUndulation = shouldApplyGeoidUndulation(heightsAreEllipsoidal)
-      ? chCesiumGeoidAnteil(egm96Undulation(lat, lon), chSwisstopoSr(projectedCRS.name) !== null)
+      ? chCesiumGeoidAnteil(egm96Undulation(lat, lon), chSchweizerNetz(projectedCRS) !== null)
       : 0;
     const frame = computeGridFrame(projDef, easting, northing, lat);
     const kc = geographic ? 1 : combinedScaleFactor(frame.pointScale, lat, height + geoidUndulation);

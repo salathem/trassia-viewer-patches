@@ -1,13 +1,12 @@
 diff --git a/apps/viewer/src/components/viewer/cesium/useCesiumBridge.ts b/apps/viewer/src/components/viewer/cesium/useCesiumBridge.ts
-index 48b9db9cc440d554b45cfd47520f6788eaf44dbd..024b58cf593f584c5b6915e8cc81cd5e8180b4cd 100644
+index 48b9db9cc440d554b45cfd47520f6788eaf44dbd..03d7d44cdf8b5762522555e3a46cdbdf5a5b22f3 100644
 --- a/apps/viewer/src/components/viewer/cesium/useCesiumBridge.ts
 +++ b/apps/viewer/src/components/viewer/cesium/useCesiumBridge.ts
-@@ -19,12 +19,13 @@
+@@ -19,12 +19,12 @@
  
  import { useEffect, useRef, useState, type RefObject } from 'react';
  import { useViewerStore } from '@/store';
 +import { CH_AUTOMATIC_TERRAIN_HEIGHT, chQueryTerrainHeight } from '@/lib/ch/kontext/terrain-policy';
-+import { chSwisstopoSr } from '@/lib/ch/kontext/swisstopo-hoehe';
  import type { MapConversion, ProjectedCRS } from '@ifc-lite/parser';
  import type { CoordinateInfo } from '@ifc-lite/geometry';
  import { createCesiumBridge, type CesiumBridge } from '@/lib/geo/cesium-bridge';
@@ -17,7 +16,16 @@ index 48b9db9cc440d554b45cfd47520f6788eaf44dbd..024b58cf593f584c5b6915e8cc81cd5e
    shouldApplyGeoidUndulation,
    orthometricTargetForTerrain,
  } from '@/lib/geo/cesium-placement';
-@@ -74,6 +75,7 @@ export function useCesiumBridge({
+@@ -32,7 +32,7 @@ import { egm96Undulation } from '@ifc-lite/geo';
+ import { bendsAwayFromAnchorPlane } from '@/lib/geo/globe-placement';
+ import { holdCameraY, type ViewerHeightFrame } from '@/lib/geo/viewer-up-scale';
+ // Trassia (V-WELT-FIX-2): in dieser Szene ist die Cesium-Hoehenachse LN02.
+-import { chCesiumGeoidAnteil } from '@/lib/ch/kontext/hoehenbezug';
++import { chCesiumGeoidAnteil, chSchweizerNetz } from '@/lib/ch/kontext/hoehenbezug';
+ import { getGlobalRenderer } from '@/hooks/useBCF';
+ import { getCesiumModule } from './cesium-module';
+ import type { CesiumViewerLifetime } from './cesium-viewer-lifetime';
+@@ -74,6 +74,7 @@ export function useCesiumBridge({
    storeyElevations,
  }: UseCesiumBridgeParams): UseCesiumBridgeResult {
    const terrainEnabled = useViewerStore((s) => s.cesiumTerrainEnabled);
@@ -25,7 +33,7 @@ index 48b9db9cc440d554b45cfd47520f6788eaf44dbd..024b58cf593f584c5b6915e8cc81cd5e
    const heightsAreEllipsoidal = useViewerStore((s) => s.cesiumHeightsAreEllipsoidal);
    const dataSource = useViewerStore((s) => s.cesiumDataSource);
    const setCesiumTerrainHeight = useViewerStore((s) => s.setCesiumTerrainHeight);
-@@ -89,6 +91,7 @@ export function useCesiumBridge({
+@@ -89,6 +90,7 @@ export function useCesiumBridge({
    // camera Y by the inverse so the user perceives the model moving instead
    // of the camera being dragged along.
    const prevPlacementRef = useRef<ViewerHeightFrame | null>(null);
@@ -33,7 +41,7 @@ index 48b9db9cc440d554b45cfd47520f6788eaf44dbd..024b58cf593f584c5b6915e8cc81cd5e
  
    // Tracks bridge readiness as state (not just a ref) so dependants re-run.
    const [bridgeVersion, setBridgeVersion] = useState(0);
-@@ -109,6 +112,15 @@ export function useCesiumBridge({
+@@ -109,6 +111,15 @@ export function useCesiumBridge({
    //   5. Push terrain-derived state (height, clip Y) and
    //      install the bridge.
    useEffect(() => {
@@ -49,7 +57,7 @@ index 48b9db9cc440d554b45cfd47520f6788eaf44dbd..024b58cf593f584c5b6915e8cc81cd5e
      if (status !== 'ready' || !mapConversion || !projectedCRS) {
        bridgeRef.current = null;
        cameraBridgeRef.current = null;
-@@ -124,6 +136,8 @@ export function useCesiumBridge({
+@@ -124,6 +135,8 @@ export function useCesiumBridge({
        const viewer = viewerRef.current;
        const lifetime = viewerLifetimeRef.current;
        if (!Cesium || !viewer || !lifetime?.isLive(viewer)) return;
@@ -58,7 +66,7 @@ index 48b9db9cc440d554b45cfd47520f6788eaf44dbd..024b58cf593f584c5b6915e8cc81cd5e
  
        const cameraConversion = cameraMapConversion ?? mapConversion;
        const usesSeparateCameraBridge = cameraConversion !== mapConversion;
-@@ -131,7 +145,7 @@ export function useCesiumBridge({
+@@ -131,7 +144,7 @@ export function useCesiumBridge({
          cameraConversion, projectedCRS, coordinateInfo, lengthUnitScale,
          undefined, heightsAreEllipsoidal, globePlacement,
        );
@@ -67,7 +75,7 @@ index 48b9db9cc440d554b45cfd47520f6788eaf44dbd..024b58cf593f584c5b6915e8cc81cd5e
        if (!cameraTentative) {
          bridgeRef.current = null;
          cameraBridgeRef.current = null;
-@@ -139,42 +153,48 @@ export function useCesiumBridge({
+@@ -139,42 +152,48 @@ export function useCesiumBridge({
          return;
        }
  
@@ -108,7 +116,7 @@ index 48b9db9cc440d554b45cfd47520f6788eaf44dbd..024b58cf593f584c5b6915e8cc81cd5e
          setGlobePlacementStatus(null);
          return;
        }
-+      const swissFrame = chSwisstopoSr(projectedCRS.name) !== null;
++      const swissFrame = chSchweizerNetz(projectedCRS) !== null;
 +      const queryAt = async (bridge: CesiumBridge) => {
 +        if (!CH_AUTOMATIC_TERRAIN_HEIGHT) return null;
 +        try {
@@ -141,7 +149,7 @@ index 48b9db9cc440d554b45cfd47520f6788eaf44dbd..024b58cf593f584c5b6915e8cc81cd5e
        // Placement is purely IFC-authored — no terrain/storey clamp. The
        // tentative bridges already carry the model's authored altitude
        // (IfcMapConversion.OrthogonalHeight + geometry origin), so they ARE
-@@ -200,7 +220,7 @@ export function useCesiumBridge({
+@@ -200,7 +219,7 @@ export function useCesiumBridge({
              coordinateInfo,
              projectedCRS,
              ifcOriginHeight: cameraTentative.modelOrigin.height,
@@ -150,7 +158,7 @@ index 48b9db9cc440d554b45cfd47520f6788eaf44dbd..024b58cf593f584c5b6915e8cc81cd5e
              storeyElevations,
              viewerUpScale: cameraTentative.viewerUpScale,
            })
-@@ -226,29 +246,17 @@ export function useCesiumBridge({
+@@ -226,29 +245,17 @@ export function useCesiumBridge({
          // Siehe `lib/ch/kontext/hoehenbezug.ts`.
          const appliedGeoidN = shouldApplyGeoidUndulation(heightsAreEllipsoidal)
            ? chCesiumGeoidAnteil(
@@ -184,7 +192,7 @@ index 48b9db9cc440d554b45cfd47520f6788eaf44dbd..024b58cf593f584c5b6915e8cc81cd5e
  
        // World-camera stability: when this rebuild changes the placement
        // altitude (surface floor or OrthogonalHeight edited), shift the IFC
-@@ -308,6 +316,7 @@ export function useCesiumBridge({
+@@ -308,6 +315,7 @@ export function useCesiumBridge({
      coordinateInfo,
      lengthUnitScale,
      terrainEnabled,
@@ -289,25 +297,24 @@ index 8380408bc031306da6e7d1f57ba94a0e05c15ff6..3f109f58ff4de7e7ff8116556e5f279f
            >
              <Mountain className="h-2.5 w-2.5" />
 diff --git a/apps/viewer/src/lib/geo/cesium-model-origin.ts b/apps/viewer/src/lib/geo/cesium-model-origin.ts
-index 46d422b0ee29b181c1a5e39eb3250ffef3891490..d164acb8a75b3a8a250024cd2858b3e09817a5dd 100644
+index 46d422b0ee29b181c1a5e39eb3250ffef3891490..04e59c2b048439e9077c582fdc412236efe850c1 100644
 --- a/apps/viewer/src/lib/geo/cesium-model-origin.ts
 +++ b/apps/viewer/src/lib/geo/cesium-model-origin.ts
-@@ -17,6 +17,9 @@ import { combinedScaleFactor, gridCoordinateSource, type GridCoordinateSource }
+@@ -17,6 +17,8 @@ import { combinedScaleFactor, gridCoordinateSource, type GridCoordinateSource }
  import { getEffectiveAxisScales, resolveMapUnitToMetreScale } from './geo-scale';
  import { shouldApplyGeoidUndulation } from './cesium-placement';
  import { resolveMapAxisDirection } from './map-axis-direction';
 +// Trassia (V-WELT-FIX-2): in dieser Szene ist die Cesium-Hoehenachse LN02.
-+import { chCesiumGeoidAnteil } from '@/lib/ch/kontext/hoehenbezug';
-+import { chSwisstopoSr } from '@/lib/ch/kontext/swisstopo-hoehe';
++import { chCesiumGeoidAnteil, chSchweizerNetz } from '@/lib/ch/kontext/hoehenbezug';
  
  export interface GeodesicPosition {
    longitude: number;
-@@ -111,7 +114,7 @@ export async function computeCesiumModelOrigin(
+@@ -111,7 +113,7 @@ export async function computeCesiumModelOrigin(
      // Undulation von der Umgebung abheben. Begruendung und Messung:
      // `lib/ch/kontext/hoehenbezug.ts`.
      const geoidUndulation = shouldApplyGeoidUndulation(heightsAreEllipsoidal)
 -      ? chCesiumGeoidAnteil(egm96Undulation(lat, lon))
-+      ? chCesiumGeoidAnteil(egm96Undulation(lat, lon), chSwisstopoSr(projectedCRS.name) !== null)
++      ? chCesiumGeoidAnteil(egm96Undulation(lat, lon), chSchweizerNetz(projectedCRS) !== null)
        : 0;
      const frame = computeGridFrame(projDef, easting, northing, lat);
      const kc = geographic ? 1 : combinedScaleFactor(frame.pointScale, lat, height + geoidUndulation);
