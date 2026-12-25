@@ -51,6 +51,7 @@ import { BottomStrip } from './BottomStrip';
 import { loadBottomStripOrientation, persistBottomStripOrientation } from '@/lib/panels/bottom-strip-persistence';
 import { useModelHierarchyWidth } from './model/useModelHierarchyWidth';
 import { LEFT_PANEL_DEFAULT_SIZE } from '@/store/layoutReset';
+import { chTrassiaModus } from '@/lib/ch/modus';
 
 const KeyboardShortcutsDialog = lazyChunk(() => import('./KeyboardShortcutsDialog').then(m => ({ default: m.KeyboardShortcutsDialog })));
 const AgentBridgeHost = lazyChunk(() => import('@/components/agent-bridge/AgentBridgeHost').then(m => ({ default: m.AgentBridgeHost })));
@@ -309,7 +310,7 @@ export function ViewerLayout() {
                   <Panel
                     id="left-panel"
                     defaultSize={`${modeling ? 18 : LEFT_PANEL_DEFAULT_SIZE}%`}
-                    minSize="120px"
+                    minSize={chTrassiaModus() ? '200px' : '120px'} // Trassia 0127: at 120px no tree name is readable
                     collapsible
                     collapsedSize={0}
                     panelRef={leftPanelRef}

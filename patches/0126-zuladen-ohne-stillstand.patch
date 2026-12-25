@@ -1,0 +1,176 @@
+diff --git a/apps/viewer/src/components/viewer/streamingMeshUpload.ts b/apps/viewer/src/components/viewer/streamingMeshUpload.ts
+index b9ea18caa1db5346d1c717965f4fccfb81e61b36..8404456ba757034c472f5b17205fcf1e4b08430a 100644
+--- a/apps/viewer/src/components/viewer/streamingMeshUpload.ts
++++ b/apps/viewer/src/components/viewer/streamingMeshUpload.ts
+@@ -21,6 +21,7 @@ import { isQuantizedEnabled } from '../../utils/quantizedConfig.js';
+ import { runGpuUpload } from './gpu-upload-guard';
+ import { geometryMeshKey } from './geometry-mesh-key';
+ import { markContextGpuOwnership } from '@/lib/site-context/context-budget-session';
++import { chPaketBudget, chPaketeFertigBauen } from '@/lib/ch/pakete-bauen';
+ 
+ export interface QueuePumpArgs {
+   queuePumpTimerRef: MutableRefObject<ReturnType<typeof globalThis.setTimeout> | null>;
+@@ -141,12 +142,13 @@ export function extractAndUploadStreamingMeshes(args: UploadStreamingMeshesArgs)
+       } else {
+         const uploadTrace = isNewFile ? activeLoadTrace() : NOOP_LOAD_TRACE;
+         const uploaded = runGpuUpload('appendToBatches:non-streaming', () => {
+-          uploadTrace.span('scene.flushPending', () => scene.appendToBatches(newMeshes, device, pipeline, false));
++          uploadTrace.span('scene.flushPending', () => scene.appendToBatches(newMeshes, device, pipeline, false, false, chPaketBudget()));
+           return true;
+         }) ?? false;
+         if (uploaded) {
+           notifyGeometryUploadedToGpu();
+           renderer.clearCaches();
++          void chPaketeFertigBauen(renderer); // Trassia 0126: the rest in slices, input stays live
+         } else {
+           appendFailed = true;
+           for (const key of claimedMeshKeys) {
+diff --git a/apps/viewer/src/hooks/ingest/federatedSpatialFinalize.ts b/apps/viewer/src/hooks/ingest/federatedSpatialFinalize.ts
+index c1883a1853ce1291ccd44d6cc8b4d42c15068bd1..ab7ca0e1d09ddb7ec35f0980a0ac2b6c13fdd8f9 100644
+--- a/apps/viewer/src/hooks/ingest/federatedSpatialFinalize.ts
++++ b/apps/viewer/src/hooks/ingest/federatedSpatialFinalize.ts
+@@ -5,6 +5,7 @@
+ import type { UnknownVerticalPolicy } from './federationSpatialTransform.js';
+ import { conflictingVerticalDeclarations, ifcUnknownVerticalPolicy, ifcSharedVerticalDatumApplied, ifcVerticalAssumptionHint, type IfcVerticalAssumptionApplied } from './ifcGeorefAssumptions.js';
+ import type { IfcDataStore } from '@ifc-lite/parser';
++import { yieldForPaint } from '@ifc-lite/data';
+ import { type GeometryResult, type ModelSpatialReference } from '@ifc-lite/geometry';
+ import { sharedRenderFrame } from '@/lib/render-frame/sharedRenderFrame';
+ import type { FederatedModel, PreAlignmentSnapshot } from '@/store';
+@@ -184,6 +185,7 @@ export async function finalizeFederatedSpatialPlacement(options: {
+       allowEmptyGeometry: hasLandXmlSpatialRecords(options.landXmlDocument),
+       unknownVertical,
+     });
++    await yieldForPaint(); // Trassia 0126: input and paint between aligning and publishing
+     if (!options.isCurrent()) return null;
+     federationAlignmentStatus = status;
+     // An identity spatial transform leaves vertices untouched, but the model
+diff --git a/apps/viewer/src/hooks/ingest/federationAlign.ts b/apps/viewer/src/hooks/ingest/federationAlign.ts
+index 01739ad455518f06d5ae5e9a9b0b3f212d64143b..d124b20777ee99120d83a3dc8fe40bee272f762c 100644
+--- a/apps/viewer/src/hooks/ingest/federationAlign.ts
++++ b/apps/viewer/src/hooks/ingest/federationAlign.ts
+@@ -94,10 +94,10 @@ function applyAlignmentTransformAndUpdateBounds(
+   // Same-CRS alignment is just as destructive as a proj4 hop.  Stage the
+   // entire result before publishing it: a NaN, f32 overflow, or an exception
+   // while updating dependent bounds must never leave half a model aligned.
+-  const originalPositions = geometry.meshes.map((mesh) => new Float32Array(mesh.positions));
++  // Trassia 0126: the arrays are staged and replaced below, never written in place, so the originals need no copy.
++  const originalPositions = geometry.meshes.map((mesh) => mesh.positions);
+   const originalOrigins = geometry.meshes.map((mesh) => mesh.origin ? [...mesh.origin] as [number, number, number] : undefined);
+-  const originalNormals: Array<Float32Array<ArrayBufferLike>> = geometry.meshes
+-    .map((mesh) => new Float32Array(mesh.normals));
++  const originalNormals: Array<Float32Array<ArrayBufferLike>> = geometry.meshes.map((mesh) => mesh.normals);
+   const originalAabbs = geometry.meshes.map((mesh) => mesh.geometryAabb ? structuredClone(mesh.geometryAabb) : undefined);
+   const originalCoordinateInfo = structuredClone(geometry.coordinateInfo);
+   const originalInstancedAabbs = geometry.instancedGeometryAabbs
+@@ -193,7 +193,7 @@ function applyAlignmentTransformAndUpdateBounds(
+     const stagedNormals: Float32Array<ArrayBufferLike> = new Float32Array(normals);
+     if (normals.length >= 3) {
+       alignNormals(stagedNormals, transform);
+-      if (![...stagedNormals].every(Number.isFinite)) {
++      if (!stagedNormals.every(Number.isFinite)) { // Trassia 0126: no JS array of every normal
+         restoreSourceFrame();
+         console.warn('[ifc-lite] Same-CRS alignment refused: normal transform produced a non-finite value.');
+         return false;
+diff --git a/packages/renderer/src/scene-batch-rebuild.ts b/packages/renderer/src/scene-batch-rebuild.ts
+index 83a329b07c99cce12fdf329cda12fd23fb4dac15..a164c59494259023eaa2febe883cdd6d3018c04e 100644
+--- a/packages/renderer/src/scene-batch-rebuild.ts
++++ b/packages/renderer/src/scene-batch-rebuild.ts
+@@ -14,17 +14,20 @@ export interface RebuildableBucket {
+   frameOrigin?: [number, number, number];
+ }
+ 
+-/** Build all replacements before retiring any currently visible batch. */
++/** Build all replacements before retiring any currently visible batch. Trassia 0126: past `budgetMs` (at least one
++ *  key is built) the remaining keys stay pending for the next call. */
+ export function rebuildSceneBatches<Bucket extends RebuildableBucket>(options: {
+   pendingKeys: Set<string>;
+   buckets: Map<string, Bucket>;
+   create(meshes: MeshData[], color: [number, number, number, number], device: GPUDevice, pipeline: RenderPipeline, key: string): BatchedMesh;
+   dropPartial(batch: BatchedMesh): void;
+-}, device: GPUDevice, pipeline: RenderPipeline): void {
++}, device: GPUDevice, pipeline: RenderPipeline, budgetMs = Infinity): void {
+   if (options.pendingKeys.size === 0) return;
++  const deadline = performance.now() + budgetMs;
+   const staged: Array<{ key: string; bucket: Bucket | undefined; replacement?: BatchedMesh }> = [];
+   try {
+     for (const key of options.pendingKeys) {
++      if (staged.length > 0 && performance.now() >= deadline) break;
+       const bucket = options.buckets.get(key);
+       if (!bucket || bucket.meshData.length === 0) {
+         staged.push({ key, bucket });
+@@ -39,6 +42,7 @@ export function rebuildSceneBatches<Bucket extends RebuildableBucket>(options: {
+   }
+ 
+   for (const { key, bucket, replacement } of staged) {
++    options.pendingKeys.delete(key);
+     if (!bucket || !replacement) {
+       if (bucket?.batchedMesh) {
+         options.dropPartial(bucket.batchedMesh);
+@@ -54,7 +58,6 @@ export function rebuildSceneBatches<Bucket extends RebuildableBucket>(options: {
+     bucket.batchedMesh = replacement;
+     bucket.frameOrigin = replacement.origin;
+   }
+-  options.pendingKeys.clear();
+ }
+ 
+ /** The model a bucket key belongs to: keys of model `n > 0` start with `model<n>~` (`Scene.bucketBaseKey`). */
+diff --git a/packages/renderer/src/scene-contents.ts b/packages/renderer/src/scene-contents.ts
+index c703025092bde7c03d3ba16bd55aa481c6f2525a..ec567cfbede431b7a7ff3052a5454eb7b1d8f1ef 100644
+--- a/packages/renderer/src/scene-contents.ts
++++ b/packages/renderer/src/scene-contents.ts
+@@ -101,9 +101,11 @@ export interface SceneContents {
+     /** True when these meshes are not model geometry (an authoring preview) or are
+      * already counted: they neither join nor reset `getTriangleCounts` (#14111). */
+     sourceCounted?: boolean,
++    /** Trassia 0126: build batches for about this long; finish the rest with `rebuildPendingBatches`. */
++    rebuildBudgetMs?: number,
+   ): void;
+   hasPendingBatches(): boolean;
+-  rebuildPendingBatches(device: GPUDevice, pipeline: RenderPipeline): void;
++  rebuildPendingBatches(device: GPUDevice, pipeline: RenderPipeline, budgetMs?: number): void;
+   hasStreamingFragments(): boolean;
+   finalizeStreaming(device: GPUDevice, pipeline: RenderPipeline): void;
+   finalizeStreamingAsync(
+diff --git a/packages/renderer/src/scene.ts b/packages/renderer/src/scene.ts
+index a735f4f2dfd79ec91f0b9424253c379eacc4b151..4e10d7abe9a3097456ddbcd41205b81a3b65417c 100644
+--- a/packages/renderer/src/scene.ts
++++ b/packages/renderer/src/scene.ts
+@@ -937,7 +937,7 @@ export class Scene {
+    * data. This reduces streaming from O(N²) to O(N). Call finalizeStreaming()
+    * when streaming completes to merge the streamed buckets (only those, #5358).
+    */
+-  appendToBatches(meshDataArray: MeshData[], device: GPUDevice, pipeline: RenderPipeline, isStreaming: boolean = false, sourceCounted: boolean = false): void {
++  appendToBatches(meshDataArray: MeshData[], device: GPUDevice, pipeline: RenderPipeline, isStreaming: boolean = false, sourceCounted: boolean = false, rebuildBudgetMs?: number): void {
+     // Only `queueMeshes` admits a compact mesh to a page: one appended directly is an ordinary f32 mesh here.
+     meshDataArray = materializeCompactMeshes(materializeCompactMeshes(meshDataArray).map((mesh) => this.modelTranslations.placeMesh(mesh))); // a placed copy made while the mesh was paged is compact too
+     // One verdict per (mesh, frame) for the whole append: bucket routing and
+@@ -1031,22 +1031,22 @@ export class Scene {
+       return;
+     }
+ 
+-    // NON-STREAMING: Rebuild full batches immediately
+-    this.rebuildPendingBatches(device, pipeline);
++    // NON-STREAMING: Rebuild full batches immediately (Trassia 0126: up to `rebuildBudgetMs`, the caller finishes the rest)
++    this.rebuildPendingBatches(device, pipeline, rebuildBudgetMs);
+     if (!sourceCounted) { this.triangleCounts.noteSources(meshDataArray); this.geometryChanges.changed(); }
+   }
+ 
+   /** Rebuild pending buckets after streaming or a geometry mutation. */
+-  rebuildPendingBatches(device: GPUDevice, pipeline: RenderPipeline): void {
+-    if (this.pendingBatchKeys.size > 0) this.rebuildAndPublishBatches(device, pipeline);
++  rebuildPendingBatches(device: GPUDevice, pipeline: RenderPipeline, budgetMs?: number): void {
++    if (this.pendingBatchKeys.size > 0) this.rebuildAndPublishBatches(device, pipeline, budgetMs);
+   }
+ 
+   /** Rebuild what is pending (possibly nothing), then publish every bucket's batch (#9154). */
+-  rebuildAndPublishBatches(device: GPUDevice, pipeline: RenderPipeline): void {
++  rebuildAndPublishBatches(device: GPUDevice, pipeline: RenderPipeline, budgetMs?: number): void {
+     rebuildSceneBatches({ pendingKeys: this.pendingBatchKeys, buckets: this.buckets, // clears pendingKeys
+       create: (meshes, color, target, renderPipeline, key) => this.createBatchedMesh(meshes, color, target, renderPipeline, key),
+       dropPartial: batch => this.dropPartialCacheForBatch(batch),
+-    }, device, pipeline);
++    }, device, pipeline, budgetMs);
+     this.batchedMeshes = [...this.buckets.values()].flatMap(bucket => bucket.batchedMesh ? [bucket.batchedMesh] : []);
+     forgetEmptyModelFrames(this.buckets, this.sharedFrameOrigins, this.compact?.pagedModels());
+   }

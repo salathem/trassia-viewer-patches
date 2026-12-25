@@ -19,6 +19,7 @@ import { ModelBadge } from '../ModelBadge';
 import { HierarchyRowActions, type HierarchyRowAction } from './HierarchyRowActions';
 import { HierarchyNodeName } from './HierarchyNodeName';
 import { chKlasse, chZeilenname } from '@/lib/ch/klassennamen';
+import { chTrassiaModus } from '@/lib/ch/modus';
 import type { HierarchyVisibilityAction } from './nodeVisibility';
 
 /**
@@ -346,7 +347,8 @@ export function HierarchyNode({
         <HierarchyNodeName node={node} nodeHidden={nodeHidden} />
 
         {isMultiModel && node.type !== 'model-header' && node.modelIds.length === 1 && (
-          <ModelBadge modelId={node.modelId ?? node.modelIds[0]} className="max-w-24 shrink-0" />
+          // Trassia 0125: in a narrow tree the file name left "Abtrag rechts" and "Auftrag rechts" both reading "A rechts".
+          <ModelBadge modelId={node.modelId ?? node.modelIds[0]} className={cn('max-w-24 shrink-0', chTrassiaModus() && '@max-2xs:[&>span]:hidden')} />
         )}
 
         <HierarchyNodeBadges node={node} />

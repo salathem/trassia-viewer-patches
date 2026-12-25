@@ -1,0 +1,111 @@
+diff --git a/apps/viewer/src/components/viewer/hierarchy/HierarchyNode.tsx b/apps/viewer/src/components/viewer/hierarchy/HierarchyNode.tsx
+index 7ca9814f1c303c75ed07e7099bdb4f2701f6e824..55e9b43c36571de35f55765f9d3370dfc4eaf542 100644
+--- a/apps/viewer/src/components/viewer/hierarchy/HierarchyNode.tsx
++++ b/apps/viewer/src/components/viewer/hierarchy/HierarchyNode.tsx
+@@ -19,6 +19,7 @@ import { ModelBadge } from '../ModelBadge';
+ import { HierarchyRowActions, type HierarchyRowAction } from './HierarchyRowActions';
+ import { HierarchyNodeName } from './HierarchyNodeName';
+ import { chKlasse, chZeilenname } from '@/lib/ch/klassennamen';
++import { chTrassiaModus } from '@/lib/ch/modus';
+ import type { HierarchyVisibilityAction } from './nodeVisibility';
+ 
+ /**
+@@ -346,7 +347,8 @@ export function HierarchyNode({
+         <HierarchyNodeName node={node} nodeHidden={nodeHidden} />
+ 
+         {isMultiModel && node.type !== 'model-header' && node.modelIds.length === 1 && (
+-          <ModelBadge modelId={node.modelId ?? node.modelIds[0]} className="max-w-24 shrink-0" />
++          // Trassia 0125: in a narrow tree the file name left "Abtrag rechts" and "Auftrag rechts" both reading "A rechts".
++          <ModelBadge modelId={node.modelId ?? node.modelIds[0]} className={cn('max-w-24 shrink-0', chTrassiaModus() && '@max-2xs:[&>span]:hidden')} />
+         )}
+ 
+         <HierarchyNodeBadges node={node} />
+diff --git a/apps/viewer/src/components/viewer/streamingCameraFit.ts b/apps/viewer/src/components/viewer/streamingCameraFit.ts
+index 9fdc675fabd69c60accc1e183c8f9d27607d79d8..a5b17fdf447f3caa3c87c0cbf8b89ac64b6dc1d2 100644
+--- a/apps/viewer/src/components/viewer/streamingCameraFit.ts
++++ b/apps/viewer/src/components/viewer/streamingCameraFit.ts
+@@ -12,6 +12,7 @@ import type { CoordinateInfo, MeshData } from '@ifc-lite/geometry';
+ import type { Renderer } from '@ifc-lite/renderer';
+ import { useViewerStore } from '@/store';
+ import { toast } from '../ui/toast.js';
++import { chSatz } from '@/lib/ch/original-saetze';
+ import type { Bounds, RobustFitBoundsAccumulator } from './robustFitBoundsAccumulator.js';
+ import { recordProvisionalScoutFit } from '@/hooks/ingest/earlyScoutSlot';
+ import { noteFinalFitBounds, visibleDirectSnapshotFit } from './sceneSnapshotOwnership.js';
+@@ -23,7 +24,7 @@ let linearFitHintShown = false;
+ export function notifyLinearFitHint(): void {
+   if (linearFitHintShown) return;
+   linearFitHintShown = true;
+-  toast.info('Linear infrastructure — pan along the alignment, or select an element and press F to zoom in');
++  toast.info(chSatz('Linear infrastructure — pan along the alignment, or select an element and press F to zoom in'));
+ }
+ 
+ export interface FitInitialStreamingCameraArgs {
+diff --git a/apps/viewer/src/components/viewer/viewport/viewport-camera-callbacks.ts b/apps/viewer/src/components/viewer/viewport/viewport-camera-callbacks.ts
+index 50363e9b799bc956531e99487de1ac33b3dae73a..e369c87ab91e91aabf7081fbaf97c1608199f09f 100644
+--- a/apps/viewer/src/components/viewer/viewport/viewport-camera-callbacks.ts
++++ b/apps/viewer/src/components/viewer/viewport/viewport-camera-callbacks.ts
+@@ -7,6 +7,7 @@ import type { Renderer } from '@ifc-lite/renderer/core';
+ import type { CoordinateInfo } from '@ifc-lite/geometry';
+ import { applyViewpointToCamera } from '@/lib/presentation/apply-viewpoint';
+ import { useViewerStore, type CameraViewpoint } from '@/store';
++import { chTrassiaModus } from '@/lib/ch/modus';
+ import type { CameraCallbacks } from '@/store/types';
+ import { presetViewRotation } from '@/lib/preset-view-orientation';
+ import { rotateAboutVertical } from '@/lib/viewpoint-rotate-vertical';
+@@ -183,10 +184,12 @@ export function createViewportCameraCallbacks(
+       if (!box) return; // all hidden: stay
+       const currentCanvas = rendererRef.current?.getCanvas();
+       const canvasShort = Math.min(currentCanvas?.clientHeight ?? 0, currentCanvas?.clientWidth ?? 0); // CSS px (#5383)
+-      camera.fitBoundsAdaptive(
++      const policy = camera.fitBoundsAdaptive(
+         { min: box.min, max: box.max },
+         { animate: true, duration: 500, viewportShortPx: canvasShort > 0 ? canvasShort : undefined },
+       );
++      // Trassia 0125: a road is always "linear"; Home promises the whole model, not a close-up of its middle.
++      if (policy.kind === 'linear' && chTrassiaModus()) camera.setPresetDirection({ x: 0.6, y: 0.5, z: 0.6 }, { min: box.min, max: box.max });
+       wakeSceneProjectors();
+       calculateScale();
+     },
+diff --git a/apps/viewer/src/hooks/bcf/useSectionViewpointCapture.ts b/apps/viewer/src/hooks/bcf/useSectionViewpointCapture.ts
+index 36decbd2ff6b58c48ec14094cd25d3498ecb711b..930f51ef6ba034dded51cce6d87a496ca2080cb0 100644
+--- a/apps/viewer/src/hooks/bcf/useSectionViewpointCapture.ts
++++ b/apps/viewer/src/hooks/bcf/useSectionViewpointCapture.ts
+@@ -5,6 +5,7 @@
+ import { useCallback, useSyncExternalStore } from 'react';
+ import type { BCFViewpoint } from '@ifc-lite/bcf';
+ import { toast } from '@/components/ui/toast';
++import { chSatz } from '@/lib/ch/original-saetze';
+ import {
+   captureActiveDrawingSnapshot,
+   hasActiveDrawingCanvas,
+@@ -83,7 +84,7 @@ export function useSectionViewpointCapture(createViewpoint: CreateViewpoint): {
+     try {
+       const snapshot = captureActiveDrawingSnapshot();
+       if (!snapshot) {
+-        toast.info('Open a generated 2D section before capturing it.');
++        toast.info(chSatz('Open a generated 2D section before capturing it.'));
+         return;
+       }
+       const viewpoint = await createViewpoint({
+@@ -98,16 +99,16 @@ export function useSectionViewpointCapture(createViewpoint: CreateViewpoint): {
+         includeHidden: true,
+       });
+       if (!viewpoint) {
+-        toast.error('The 2D section viewpoint could not be created.');
++        toast.error(chSatz('The 2D section viewpoint could not be created.'));
+         return;
+       }
+       addViewpoint(activeTopicId, viewpoint);
+-      toast.success('2D section added to the topic.');
++      toast.success(chSatz('2D section added to the topic.'));
+     } catch (error) {
+       console.error('[BCFPanel] Failed to capture the 2D section:', error);
+-      toast.error('The 2D section could not be captured.');
++      toast.error(chSatz('The 2D section could not be captured.'));
+     }
+   }, [activeTopicId, addViewpoint, createViewpoint, drawing]);
+ 
+-  return { disabledReason, capture };
++  return { disabledReason: disabledReason && chSatz(disabledReason), capture };
+ }
