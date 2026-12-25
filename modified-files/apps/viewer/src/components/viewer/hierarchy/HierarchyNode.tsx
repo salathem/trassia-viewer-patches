@@ -18,6 +18,7 @@ import { ModelHeaderRow } from './ModelHeaderRow';
 import { ModelBadge } from '../ModelBadge';
 import { HierarchyRowActions, type HierarchyRowAction } from './HierarchyRowActions';
 import { HierarchyNodeName } from './HierarchyNodeName';
+import { chKlasse, chZeilenname } from '@/lib/ch/klassennamen';
 import type { HierarchyVisibilityAction } from './nodeVisibility';
 
 /**
@@ -254,8 +255,8 @@ export function HierarchyNode({
             }}
             aria-label={
               node.isExpanded
-                ? t('hierarchy.node.collapseAriaLabel', { name: node.name })
-                : t('hierarchy.node.expandAriaLabel', { name: node.name })
+                ? t('hierarchy.node.collapseAriaLabel', { name: chZeilenname(node) })
+                : t('hierarchy.node.expandAriaLabel', { name: chZeilenname(node) })
             }
             aria-expanded={node.isExpanded}
             // 14px icon, `p-1.25` (5px) a side: 14 + 2*5 = 24, the WCAG 2.2 2.5.8
@@ -298,7 +299,7 @@ export function HierarchyNode({
               )}
             </TooltipTrigger>
             <TooltipContent>
-              <p className="text-xs">{resolvedType}</p>
+              <p className="text-xs">{chKlasse(resolvedType)}</p>
             </TooltipContent>
           </Tooltip>
           {hasToggle && (
@@ -313,8 +314,8 @@ export function HierarchyNode({
                   }}
                   aria-label={
                     visibilityAction === 'hide'
-                      ? t('hierarchy.node.hideAriaLabel', { name: node.name })
-                      : t('hierarchy.node.showAriaLabel', { name: node.name })
+                      ? t('hierarchy.node.hideAriaLabel', { name: chZeilenname(node) })
+                      : t('hierarchy.node.showAriaLabel', { name: chZeilenname(node) })
                   }
                   className={cn(
                     // The 14px slot itself is `inset-0`; `-inset-1.25` (-5px)
@@ -351,7 +352,7 @@ export function HierarchyNode({
         <HierarchyNodeBadges node={node} />
         {onAction && (
           <HierarchyRowActions
-            name={node.name}
+            name={chZeilenname(node)}
             actions={actions}
             open={actionsOpen}
             onOpenChange={setActionsOpen}

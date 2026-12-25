@@ -51,6 +51,7 @@ import { useStreamingThrottled } from '@/hooks/useStreamingThrottled';
 // Trassia overlay (Paket V-TILES) — die Kachelsaetze der Projektmappe stehen
 // ueber der Modellliste. Ohne Kachelsatz rendert die Komponente nichts.
 import { ChTileLayers } from './ChTileLayers';
+import { chSuchtext } from '@/lib/ch/klassennamen';
 import { chRegistriereZeilenAufloeser } from '@/lib/ch/zeilen-auswahl';
 import { chNachkommenElemente, type ChRaumKnoten } from '@/lib/ch/container-elemente';
 import { collectAggregatedDescendants, type AggregationRelationships } from '@/utils/aggregation';
@@ -140,7 +141,8 @@ export function HierarchyPanel() {
   const { filteredNodes, storeysNodes, modelsNodes } = useStrippedHierarchyNodes(rawFilteredNodes, rawStoreysNodes, rawModelsNodes);
   const normalizedSearch = searchQuery.trim().toLowerCase();
   const searchEmptyState = groupingReady && normalizedSearch && !filteredNodes.some((node) =>
-    node.name.toLowerCase().includes(normalizedSearch) || node.secondaryName?.toLowerCase().includes(normalizedSearch))
+    node.name.toLowerCase().includes(normalizedSearch) || node.secondaryName?.toLowerCase().includes(normalizedSearch)
+    || chSuchtext(node).includes(normalizedSearch)) // Trassia 0122: same match as treeProjection.ts
     ? <HierarchySearchEmptyState query={searchQuery.trim()} onClear={() => setSearchQuery('')} />
     : null;
 

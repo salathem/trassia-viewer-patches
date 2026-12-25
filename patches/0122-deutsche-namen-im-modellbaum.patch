@@ -1,0 +1,213 @@
+diff --git a/apps/viewer/src/components/viewer/HierarchyPanel.tsx b/apps/viewer/src/components/viewer/HierarchyPanel.tsx
+index 35ccdd046520c09494141f8ad4ab09a16151217c..c09eea40e42d9e4bc6cfb34c9eae573bd5885210 100644
+--- a/apps/viewer/src/components/viewer/HierarchyPanel.tsx
++++ b/apps/viewer/src/components/viewer/HierarchyPanel.tsx
+@@ -51,6 +51,7 @@ import { useStreamingThrottled } from '@/hooks/useStreamingThrottled';
+ // Trassia overlay (Paket V-TILES) — die Kachelsaetze der Projektmappe stehen
+ // ueber der Modellliste. Ohne Kachelsatz rendert die Komponente nichts.
+ import { ChTileLayers } from './ChTileLayers';
++import { chSuchtext } from '@/lib/ch/klassennamen';
+ import { chRegistriereZeilenAufloeser } from '@/lib/ch/zeilen-auswahl';
+ import { chNachkommenElemente, type ChRaumKnoten } from '@/lib/ch/container-elemente';
+ import { collectAggregatedDescendants, type AggregationRelationships } from '@/utils/aggregation';
+@@ -140,7 +141,8 @@ export function HierarchyPanel() {
+   const { filteredNodes, storeysNodes, modelsNodes } = useStrippedHierarchyNodes(rawFilteredNodes, rawStoreysNodes, rawModelsNodes);
+   const normalizedSearch = searchQuery.trim().toLowerCase();
+   const searchEmptyState = groupingReady && normalizedSearch && !filteredNodes.some((node) =>
+-    node.name.toLowerCase().includes(normalizedSearch) || node.secondaryName?.toLowerCase().includes(normalizedSearch))
++    node.name.toLowerCase().includes(normalizedSearch) || node.secondaryName?.toLowerCase().includes(normalizedSearch)
++    || chSuchtext(node).includes(normalizedSearch)) // Trassia 0122: same match as treeProjection.ts
+     ? <HierarchySearchEmptyState query={searchQuery.trim()} onClear={() => setSearchQuery('')} />
+     : null;
+ 
+diff --git a/apps/viewer/src/components/viewer/hierarchy/HierarchyFooterStatus.tsx b/apps/viewer/src/components/viewer/hierarchy/HierarchyFooterStatus.tsx
+index 39e866ee6c27e860b60ebf1f91950762f141b141..f39572e18009ffa575d64019b479b3c38d3b3021 100644
+--- a/apps/viewer/src/components/viewer/hierarchy/HierarchyFooterStatus.tsx
++++ b/apps/viewer/src/components/viewer/hierarchy/HierarchyFooterStatus.tsx
+@@ -15,6 +15,7 @@
+ import { Button } from '@/components/ui/button';
+ import { FilterChip } from '@/components/ui/filter-chip';
+ import { useTranslation } from '@/i18n';
++import { chKlasse } from '@/lib/ch/klassennamen';
+ 
+ export interface HierarchyFooterStatusProps {
+   hasActiveFilters: boolean;
+@@ -61,7 +62,7 @@ export function HierarchyFooterStatus({
+             <>
+               {selectedStoreys.size > 0 && <span className="text-2xs text-muted-foreground">+</span>}
+               <FilterChip onClear={clearClassFilter} clearLabel={t('hierarchy.panel.clearClassFilterAriaLabel')}>
+-                {classFilter.label}
++                {chKlasse(classFilter.label)}
+               </FilterChip>
+             </>
+           )}
+@@ -69,7 +70,7 @@ export function HierarchyFooterStatus({
+             <>
+               {(selectedStoreys.size > 0 || classFilter !== null) && <span className="text-2xs text-muted-foreground">+</span>}
+               <FilterChip onClear={clearIsolation} clearLabel={t('hierarchy.panel.clearTypeFilterAriaLabel')}>
+-                {typeIsolationLabel}
++                {typeIsolationLabel && chKlasse(typeIsolationLabel)}
+               </FilterChip>
+             </>
+           )}
+diff --git a/apps/viewer/src/components/viewer/hierarchy/HierarchyNode.tsx b/apps/viewer/src/components/viewer/hierarchy/HierarchyNode.tsx
+index ed92867f9c8690f511b77ceae4609ef79d045e0c..7ca9814f1c303c75ed07e7099bdb4f2701f6e824 100644
+--- a/apps/viewer/src/components/viewer/hierarchy/HierarchyNode.tsx
++++ b/apps/viewer/src/components/viewer/hierarchy/HierarchyNode.tsx
+@@ -18,6 +18,7 @@ import { ModelHeaderRow } from './ModelHeaderRow';
+ import { ModelBadge } from '../ModelBadge';
+ import { HierarchyRowActions, type HierarchyRowAction } from './HierarchyRowActions';
+ import { HierarchyNodeName } from './HierarchyNodeName';
++import { chKlasse, chZeilenname } from '@/lib/ch/klassennamen';
+ import type { HierarchyVisibilityAction } from './nodeVisibility';
+ 
+ /**
+@@ -254,8 +255,8 @@ export function HierarchyNode({
+             }}
+             aria-label={
+               node.isExpanded
+-                ? t('hierarchy.node.collapseAriaLabel', { name: node.name })
+-                : t('hierarchy.node.expandAriaLabel', { name: node.name })
++                ? t('hierarchy.node.collapseAriaLabel', { name: chZeilenname(node) })
++                : t('hierarchy.node.expandAriaLabel', { name: chZeilenname(node) })
+             }
+             aria-expanded={node.isExpanded}
+             // 14px icon, `p-1.25` (5px) a side: 14 + 2*5 = 24, the WCAG 2.2 2.5.8
+@@ -298,7 +299,7 @@ export function HierarchyNode({
+               )}
+             </TooltipTrigger>
+             <TooltipContent>
+-              <p className="text-xs">{resolvedType}</p>
++              <p className="text-xs">{chKlasse(resolvedType)}</p>
+             </TooltipContent>
+           </Tooltip>
+           {hasToggle && (
+@@ -313,8 +314,8 @@ export function HierarchyNode({
+                   }}
+                   aria-label={
+                     visibilityAction === 'hide'
+-                      ? t('hierarchy.node.hideAriaLabel', { name: node.name })
+-                      : t('hierarchy.node.showAriaLabel', { name: node.name })
++                      ? t('hierarchy.node.hideAriaLabel', { name: chZeilenname(node) })
++                      : t('hierarchy.node.showAriaLabel', { name: chZeilenname(node) })
+                   }
+                   className={cn(
+                     // The 14px slot itself is `inset-0`; `-inset-1.25` (-5px)
+@@ -351,7 +352,7 @@ export function HierarchyNode({
+         <HierarchyNodeBadges node={node} />
+         {onAction && (
+           <HierarchyRowActions
+-            name={node.name}
++            name={chZeilenname(node)}
+             actions={actions}
+             open={actionsOpen}
+             onOpenChange={setActionsOpen}
+diff --git a/apps/viewer/src/components/viewer/hierarchy/HierarchyNodeName.tsx b/apps/viewer/src/components/viewer/hierarchy/HierarchyNodeName.tsx
+index 2c3e3d1e9d58548216520e6743ffbdd77a8c7874..3f3563a3d5bffa1247e21c37854a991ef8bbf9b1 100644
+--- a/apps/viewer/src/components/viewer/hierarchy/HierarchyNodeName.tsx
++++ b/apps/viewer/src/components/viewer/hierarchy/HierarchyNodeName.tsx
+@@ -6,6 +6,7 @@ import { cn } from '@/lib/utils';
+ import { useTranslation } from '@/i18n';
+ import { isSpatialContainer, type TreeNode } from './types';
+ import { NameWithTail } from './NameWithTail';
++import { chArt, chArtTitel, chZeilenname } from '@/lib/ch/klassennamen';
+ 
+ /** Spatial containers, storeys, spaces, and grouping headers get the
+  *  emphasized label treatment; element rows stay lighter. */
+@@ -34,20 +35,23 @@ function primaryNameClass(type: TreeNode['type']): string {
+ export function HierarchyNodeName({ node, nodeHidden }: { node: TreeNode; nodeHidden: boolean }) {
+   const { t } = useTranslation();
+   const nameClass = cn(primaryNameClass(node.type), nodeHidden && 'line-through decoration-muted-foreground');
+-  const showClassSuffix = Boolean(node.ifcType) && (node.type === 'element' || node.type === 'group-member');
++  // Trassia 0122: German class name / ObjectType in Trassia mode, else the IFC class as upstream.
++  const name = chZeilenname(node);
++  const art = chArt(node);
++  const showClassSuffix = art !== '';
+   // The IFC class is a quiet trailing suffix with no basis of its own, so it
+   // only takes room the name (and LongName) leave and truncates first (#8802).
+   const classSuffix = showClassSuffix ? (
+     <span data-hierarchy-class-suffix className="ml-1.5 min-w-0 flex-1 basis-0 truncate text-right text-2xs font-mono text-muted-foreground">
+-      {node.ifcType}
++      {art}
+     </span>
+   ) : null;
+-  const suffixTitle = showClassSuffix ? ` · ${node.ifcType}` : '';
++  const suffixTitle = chArtTitel(node, art);
+ 
+   if (!node.secondaryName) {
+     return (
+-      <span className="ml-1.5 flex min-w-0 flex-1 items-baseline text-row" title={`${node.name}${suffixTitle}`}>
+-        <NameWithTail name={node.name} className={nameClass} />
++      <span className="ml-1.5 flex min-w-0 flex-1 items-baseline text-row" title={`${name}${suffixTitle}`}>
++        <NameWithTail name={name} className={nameClass} />
+         {classSuffix}
+       </span>
+     );
+@@ -55,13 +59,13 @@ export function HierarchyNodeName({ node, nodeHidden }: { node: TreeNode; nodeHi
+   return (
+     <span
+       className="flex-1 min-w-0 flex items-baseline text-row ml-1.5"
+-      title={`${t('hierarchy.node.nameAndSecondaryTitle', { name: node.name, secondaryName: node.secondaryName })}${suffixTitle}`}
++      title={`${t('hierarchy.node.nameAndSecondaryTitle', { name, secondaryName: node.secondaryName })}${suffixTitle}`}
+     >
+       {/* The Name takes its full width first and the LongName gets the rest
+           (#5394). A 55% cap truncated a descriptive Name to make room for a
+           LongName that was often an id; the #1634 case, a short ISO code,
+           still leaves the LongName its room. */}
+-      <NameWithTail name={node.name} className={cn('shrink-0 max-w-full', nameClass)} />
++      <NameWithTail name={name} className={cn('shrink-0 max-w-full', nameClass)} />
+       <span className={cn('truncate min-w-0 ml-1.5 font-normal text-muted-foreground', nodeHidden && 'line-through decoration-muted-foreground')}>
+         {node.secondaryName}
+       </span>
+diff --git a/apps/viewer/src/components/viewer/hierarchy/treeProjection.ts b/apps/viewer/src/components/viewer/hierarchy/treeProjection.ts
+index f795718d432c99b8b290f8dfcefc9d2edc33a3eb..176017f0621dff7db3ad0242a85299ce826c9612 100644
+--- a/apps/viewer/src/components/viewer/hierarchy/treeProjection.ts
++++ b/apps/viewer/src/components/viewer/hierarchy/treeProjection.ts
+@@ -3,6 +3,7 @@
+  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
+ 
+ import type { TreeNode } from './types';
++import { chSuchtext } from '@/lib/ch/klassennamen';
+ 
+ interface Branch {
+   node: TreeNode;
+@@ -66,7 +67,8 @@ export function filterNodes(nodes: TreeNode[], searchQuery: string): TreeNode[]
+       continue;
+     }
+     ancestors.length = Math.min(ancestors.length, node.depth);
+-    if (node.name.toLowerCase().includes(query) || node.secondaryName?.toLowerCase().includes(query)) {
++    if (node.name.toLowerCase().includes(query) || node.secondaryName?.toLowerCase().includes(query)
++      || chSuchtext(node).includes(query)) { // Trassia 0122: find what the row shows
+       included.add(index);
+       for (const ancestor of ancestors) included.add(ancestor);
+       if (modelsHeader >= 0) included.add(modelsHeader);
+diff --git a/apps/viewer/src/components/viewer/hierarchy/typeTreeBuilder.ts b/apps/viewer/src/components/viewer/hierarchy/typeTreeBuilder.ts
+index c1ba6ea566fc78bc3199bbee31492d6e898b22e3..4f28dbaac75ce0f6fd32d8a58a190b803d623994 100644
+--- a/apps/viewer/src/components/viewer/hierarchy/typeTreeBuilder.ts
++++ b/apps/viewer/src/components/viewer/hierarchy/typeTreeBuilder.ts
+@@ -10,6 +10,7 @@ import { appendOtherGroupNodes, type OtherBucketEntry } from './otherBucket';
+ import { appendClassMemberRows, classGroupIds, classMemberParts, type ClassMember } from './classMemberRows';
+ import { makeAssemblyGeometry, partsOrOwnIds, resolveTreeGlobalId } from './productTree';
+ import type { ExpansionLookup, TreeNode } from './types';
++import { chKlassenFolge } from '@/lib/ch/klassennamen';
+ 
+ /** An authored (overlay) product to fold into the class/type trees. */
+ export interface AuthoredProduct {
+@@ -76,7 +77,7 @@ export function buildTypeTree(
+   }
+ 
+   const nodes: TreeNode[] = [];
+-  for (const typeName of Array.from(typeGroups.keys()).sort()) {
++  for (const typeName of chKlassenFolge(typeGroups.keys())) {
+     const entities = typeGroups.get(typeName)!;
+     const groupNodeId = `type-${typeName}`;
+     const isExpanded = expandedNodes.has(groupNodeId);
+@@ -163,7 +164,7 @@ export function buildIfcTypeTree(
+   }
+ 
+   const nodes: TreeNode[] = [];
+-  for (const className of Array.from(typeClassGroups.keys()).sort()) {
++  for (const className of chKlassenFolge(typeClassGroups.keys())) {
+     const types = typeClassGroups.get(className)!;
+     const classNodeId = `typeclass-${className}`;
+     const isClassExpanded = expandedNodes.has(classNodeId);
