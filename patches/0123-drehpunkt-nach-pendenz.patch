@@ -1,0 +1,62 @@
+diff --git a/apps/viewer/src/hooks/bcf/apply-camera-state.ts b/apps/viewer/src/hooks/bcf/apply-camera-state.ts
+index 16d0cfa7024c3a4eed46808684867c01cfd8bb95..0a3b71693d1205bdd73ae7f79ce47d279c72c5cc 100644
+--- a/apps/viewer/src/hooks/bcf/apply-camera-state.ts
++++ b/apps/viewer/src/hooks/bcf/apply-camera-state.ts
+@@ -4,6 +4,7 @@
+ 
+ import type { ViewerCameraState } from '@ifc-lite/bcf';
+ import type { Renderer } from '@ifc-lite/renderer';
++import { chNachKamerafahrt } from '@/lib/ch/bcf-drehpunkt';
+ 
+ const cameraRestoreSequence = new WeakMap<ReturnType<Renderer['getCamera']>, number>();
+ const POSE_EPSILON = 1e-4;
+@@ -32,6 +33,7 @@ export function applyCameraState(renderer: Renderer, camera: ViewerCameraState,
+       } else {
+         rendererCamera.setFOV(camera.fov);
+       }
++      chNachKamerafahrt(renderer, camera); // Trassia 0123: pivot on what is in view, redraw with the new FOV
+     });
+   } else {
+     rendererCamera.setPosition(camera.position.x, camera.position.y, camera.position.z);
+@@ -42,5 +44,9 @@ export function applyCameraState(renderer: Renderer, camera: ViewerCameraState,
+     } else {
+       rendererCamera.setFOV(camera.fov);
+     }
++    // Trassia 0123: after the caller restored visibility, so the pick sees the viewpoint's scene.
++    queueMicrotask(() => {
++      if (cameraRestoreSequence.get(rendererCamera) === sequence) chNachKamerafahrt(renderer, camera);
++    });
+   }
+ }
+diff --git a/apps/viewer/src/hooks/bcf/apply-viewpoint.ts b/apps/viewer/src/hooks/bcf/apply-viewpoint.ts
+index 1e695d386e920d7a7732614eb6a7f0c796be5276..8f102136e48b45579cfda65da2c251f45fce523b 100644
+--- a/apps/viewer/src/hooks/bcf/apply-viewpoint.ts
++++ b/apps/viewer/src/hooks/bcf/apply-viewpoint.ts
+@@ -16,6 +16,7 @@ import { bcfWorldOffset, renderFrameBounds } from './viewpoint-world-frame';
+ import { chBcfStandpunktZurSzene } from '@/lib/ch/bcf-modellbezug';
+ import type { SectionRestoreSession } from './section-restore';
+ import { applyCameraState } from './apply-camera-state';
++import { chFehlendeBauteile, chZielBeiBauteilen } from '@/lib/ch/bcf-drehpunkt';
+ /** Native viewpoint transition shared by the panel and viewer operations. */
+ export function applyNativeBcfViewpoint(viewpoint: BCFViewpoint, renderer: Renderer | null, animate = true, sectionRestore?: SectionRestoreSession): void {
+   const store = useViewerStore.getState(), models = store.models;
+@@ -40,7 +41,9 @@ export function applyNativeBcfViewpoint(viewpoint: BCFViewpoint, renderer: Rende
+   const { camera, sectionPlanes: viewpointSectionPlanes } = state;
+ 
+   if (camera) {
+-    applyCameraState(renderer, camera, animate);
++    // Trassia 0123: pivot at the depth of the selected elements, not at the previous camera distance.
++    const ids = state.selectedGuids.flatMap((guid) => globalIdToExpressId(guid)?.expressId ?? []);
++    applyCameraState(renderer, chZielBeiBauteilen(camera, ids, renderer), animate);
+   }
+ 
+   // A viewpoint with clipping planes shows its cut (opening the Section
+@@ -79,6 +82,8 @@ export function applyNativeBcfViewpoint(viewpoint: BCFViewpoint, renderer: Rende
+       const localRef = resolveEntityRef(result.expressId);
+       if (localRef) refs.push(localRef);
+     }
++    const fehlt = chFehlendeBauteile(state.selectedGuids.length, globalIds.length);
++    if (fehlt) toast.info(fehlt); // Trassia 0123
+ 
+     if (globalIds.length > 0) {
+       // Reset both channels, then apply the full multi-model selection.

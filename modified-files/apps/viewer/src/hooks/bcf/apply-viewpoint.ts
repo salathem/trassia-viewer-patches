@@ -16,6 +16,7 @@ import { bcfWorldOffset, renderFrameBounds } from './viewpoint-world-frame';
 import { chBcfStandpunktZurSzene } from '@/lib/ch/bcf-modellbezug';
 import type { SectionRestoreSession } from './section-restore';
 import { applyCameraState } from './apply-camera-state';
+import { chFehlendeBauteile, chZielBeiBauteilen } from '@/lib/ch/bcf-drehpunkt';
 /** Native viewpoint transition shared by the panel and viewer operations. */
 export function applyNativeBcfViewpoint(viewpoint: BCFViewpoint, renderer: Renderer | null, animate = true, sectionRestore?: SectionRestoreSession): void {
   const store = useViewerStore.getState(), models = store.models;
@@ -40,7 +41,9 @@ export function applyNativeBcfViewpoint(viewpoint: BCFViewpoint, renderer: Rende
   const { camera, sectionPlanes: viewpointSectionPlanes } = state;
 
   if (camera) {
-    applyCameraState(renderer, camera, animate);
+    // Trassia 0123: pivot at the depth of the selected elements, not at the previous camera distance.
+    const ids = state.selectedGuids.flatMap((guid) => globalIdToExpressId(guid)?.expressId ?? []);
+    applyCameraState(renderer, chZielBeiBauteilen(camera, ids, renderer), animate);
   }
 
   // A viewpoint with clipping planes shows its cut (opening the Section
@@ -79,6 +82,8 @@ export function applyNativeBcfViewpoint(viewpoint: BCFViewpoint, renderer: Rende
       const localRef = resolveEntityRef(result.expressId);
       if (localRef) refs.push(localRef);
     }
+    const fehlt = chFehlendeBauteile(state.selectedGuids.length, globalIds.length);
+    if (fehlt) toast.info(fehlt); // Trassia 0123
 
     if (globalIds.length > 0) {
       // Reset both channels, then apply the full multi-model selection.
