@@ -18,6 +18,7 @@ import { useViewerStore } from '@/store';
 import { useTranslation } from '@/i18n';
 import { formatLocaleNumber } from '@/i18n/intlFormat';
 import { CH_AUTOMATIC_TERRAIN_HEIGHT, CH_TERRAIN_HEIGHT_NOTICE } from '@/lib/ch/kontext/terrain-policy';
+import { chGelaendeGrund, useChGelaendeZuFern } from '@/lib/ch/kontext/terrain-abstand';
 
 const GlobePlacementControl = lazyChunk(() => import('./GlobePlacementControl'));
 
@@ -34,6 +35,8 @@ export function WorldViewSettings({ modelId, onSetOrthogonalHeight }: {
   const cesiumTerrainSource = useViewerStore((s) => s.cesiumTerrainSource);
   const heightsAreEllipsoidal = useViewerStore((s) => s.cesiumHeightsAreEllipsoidal);
   const setHeightsAreEllipsoidal = useViewerStore((s) => s.setCesiumHeightsAreEllipsoidal);
+  const zuFern = useChGelaendeZuFern();
+  const grund = zuFern !== null ? chGelaendeGrund(zuFern, locale === 'de') : null;
   const terrainHeight = cesiumTerrainHeight !== null
     ? formatLocaleNumber(locale, cesiumTerrainHeight, { minimumFractionDigits: 1, maximumFractionDigits: 1 })
     : null;
@@ -47,9 +50,10 @@ export function WorldViewSettings({ modelId, onSetOrthogonalHeight }: {
             {t('properties.georef.heightMeters', { value: terrainHeight })}
           </span>
         ) : (
-          <span className="text-xs font-mono text-muted-foreground">{t('properties.georef.queryingEllipsis')}</span>
+          <span className="text-xs font-mono text-muted-foreground">{grund?.kurz ?? t('properties.georef.queryingEllipsis')}</span>
         )}
       </div>
+      {grund && <div role="note" className="ml-5 text-xs text-muted-foreground">{grund.lang}</div>}
       {CH_AUTOMATIC_TERRAIN_HEIGHT && cesiumTerrainSource && (
         <div className="ml-5 text-xs text-muted-foreground">
           {t('properties.georef.sampledVia', { source: cesiumTerrainSource })}

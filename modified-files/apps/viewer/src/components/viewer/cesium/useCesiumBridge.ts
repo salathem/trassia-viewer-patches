@@ -29,10 +29,12 @@ import {
   orthometricTargetForTerrain,
 } from '@/lib/geo/cesium-placement';
 import { egm96Undulation } from '@ifc-lite/geo';
+import { resolveMapUnitToMetreScale } from '@/lib/geo/geo-scale';
 import { bendsAwayFromAnchorPlane } from '@/lib/geo/globe-placement';
 import { holdCameraY, type ViewerHeightFrame } from '@/lib/geo/viewer-up-scale';
 // Trassia (V-WELT-FIX-2): in dieser Szene ist die Cesium-Hoehenachse LN02.
 import { chCesiumGeoidAnteil, chSchweizerNetz } from '@/lib/ch/kontext/hoehenbezug';
+import { chAbstandBezugspunkt, chGelaendeZuFernSetzen, chZuFern } from '@/lib/ch/kontext/terrain-abstand';
 import { getGlobalRenderer } from '@/hooks/useBCF';
 import { getCesiumModule } from './cesium-module';
 import type { CesiumViewerLifetime } from './cesium-viewer-lifetime';
@@ -120,6 +122,7 @@ export function useCesiumBridge({
     setCesiumTerrainSource(null);
     setCesiumTerrainSaveHeight(null);
     setCesiumTerrainClipY(null);
+    chGelaendeZuFernSetzen(null);
     if (status !== 'ready' || !mapConversion || !projectedCRS) {
       bridgeRef.current = null;
       cameraBridgeRef.current = null;
@@ -172,6 +175,12 @@ export function useCesiumBridge({
             // Trassia (Marco 2026-09-27, TODO 5/58): swisstopo LN02 at the IFC origin.
             // The bridge's modelOrigin is the render-frame geometry centre.
             // Using it here would move the query as model bounds stream in.
+            // Far from the model that height is not the model's (Marco 2026-12-25, E241).
+            const zuFern = chZuFern(chAbstandBezugspunkt(
+              conversion, resolveMapUnitToMetreScale(projectedCRS.mapUnitScale, lengthUnitScale), coordinateInfo,
+            ));
+            if (conversion === mapConversion) chGelaendeZuFernSetzen(zuFern);
+            if (zuFern !== null) return null;
             return await chQueryTerrainHeight({
               conversion, projectedCRS, lengthUnitScale, isCancelled,
             });
