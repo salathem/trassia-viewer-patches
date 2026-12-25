@@ -142,7 +142,7 @@ export function extractAndUploadStreamingMeshes(args: UploadStreamingMeshesArgs)
       } else {
         const uploadTrace = isNewFile ? activeLoadTrace() : NOOP_LOAD_TRACE;
         const uploaded = runGpuUpload('appendToBatches:non-streaming', () => {
-          uploadTrace.span('scene.flushPending', () => scene.appendToBatches(newMeshes, device, pipeline, false, false, chPaketBudget()));
+          uploadTrace.span('scene.flushPending', () => scene.appendToBatches(newMeshes, device, pipeline, false, false, chPaketBudget(scene)));
           return true;
         }) ?? false;
         if (uploaded) {

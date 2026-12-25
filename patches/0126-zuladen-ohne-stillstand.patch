@@ -1,5 +1,5 @@
 diff --git a/apps/viewer/src/components/viewer/streamingMeshUpload.ts b/apps/viewer/src/components/viewer/streamingMeshUpload.ts
-index b9ea18caa1db5346d1c717965f4fccfb81e61b36..8404456ba757034c472f5b17205fcf1e4b08430a 100644
+index b9ea18caa1db5346d1c717965f4fccfb81e61b36..0b85dfc0d8ffdd970e48c97641095b2c9625c5b6 100644
 --- a/apps/viewer/src/components/viewer/streamingMeshUpload.ts
 +++ b/apps/viewer/src/components/viewer/streamingMeshUpload.ts
 @@ -21,6 +21,7 @@ import { isQuantizedEnabled } from '../../utils/quantizedConfig.js';
@@ -15,7 +15,7 @@ index b9ea18caa1db5346d1c717965f4fccfb81e61b36..8404456ba757034c472f5b17205fcf1e
          const uploadTrace = isNewFile ? activeLoadTrace() : NOOP_LOAD_TRACE;
          const uploaded = runGpuUpload('appendToBatches:non-streaming', () => {
 -          uploadTrace.span('scene.flushPending', () => scene.appendToBatches(newMeshes, device, pipeline, false));
-+          uploadTrace.span('scene.flushPending', () => scene.appendToBatches(newMeshes, device, pipeline, false, false, chPaketBudget()));
++          uploadTrace.span('scene.flushPending', () => scene.appendToBatches(newMeshes, device, pipeline, false, false, chPaketBudget(scene)));
            return true;
          }) ?? false;
          if (uploaded) {
