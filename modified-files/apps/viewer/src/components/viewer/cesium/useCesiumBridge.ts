@@ -34,7 +34,7 @@ import { bendsAwayFromAnchorPlane } from '@/lib/geo/globe-placement';
 import { holdCameraY, type ViewerHeightFrame } from '@/lib/geo/viewer-up-scale';
 // Trassia (V-WELT-FIX-2): in dieser Szene ist die Cesium-Hoehenachse LN02.
 import { chCesiumGeoidAnteil, chSchweizerNetz } from '@/lib/ch/kontext/hoehenbezug';
-import { chAbstandBezugspunkt, chGelaendeZuFernSetzen, chZuFern } from '@/lib/ch/kontext/terrain-abstand';
+import { chAbstandBezugspunkt, chGelaendeZuFernSetzen, chGeometrieDesBezugsmodells, chZuFern } from '@/lib/ch/kontext/terrain-abstand';
 import { getGlobalRenderer } from '@/hooks/useBCF';
 import { getCesiumModule } from './cesium-module';
 import type { CesiumViewerLifetime } from './cesium-viewer-lifetime';
@@ -178,6 +178,7 @@ export function useCesiumBridge({
             // Far from the model that height is not the model's (Marco 2026-12-25, E241).
             const zuFern = chZuFern(chAbstandBezugspunkt(
               conversion, resolveMapUnitToMetreScale(projectedCRS.mapUnitScale, lengthUnitScale), coordinateInfo,
+              chGeometrieDesBezugsmodells(useViewerStore.getState()),
             ));
             if (conversion === mapConversion) chGelaendeZuFernSetzen(zuFern);
             if (zuFern !== null) return null;

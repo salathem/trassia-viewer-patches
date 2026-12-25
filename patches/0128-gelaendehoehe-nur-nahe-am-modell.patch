@@ -1,5 +1,5 @@
 diff --git a/apps/viewer/src/components/viewer/cesium/useCesiumBridge.ts b/apps/viewer/src/components/viewer/cesium/useCesiumBridge.ts
-index f9a66a0010f09118a0b6f4a51b74ead91bf3fef7..dd84f7d224589873958fee459e7fc9df4a8c5a8f 100644
+index f9a66a0010f09118a0b6f4a51b74ead91bf3fef7..91e89f6fc8e41ecd84f70879a5a85656218f61bb 100644
 --- a/apps/viewer/src/components/viewer/cesium/useCesiumBridge.ts
 +++ b/apps/viewer/src/components/viewer/cesium/useCesiumBridge.ts
 @@ -29,10 +29,12 @@ import {
@@ -11,7 +11,7 @@ index f9a66a0010f09118a0b6f4a51b74ead91bf3fef7..dd84f7d224589873958fee459e7fc9df
  import { holdCameraY, type ViewerHeightFrame } from '@/lib/geo/viewer-up-scale';
  // Trassia (V-WELT-FIX-2): in dieser Szene ist die Cesium-Hoehenachse LN02.
  import { chCesiumGeoidAnteil, chSchweizerNetz } from '@/lib/ch/kontext/hoehenbezug';
-+import { chAbstandBezugspunkt, chGelaendeZuFernSetzen, chZuFern } from '@/lib/ch/kontext/terrain-abstand';
++import { chAbstandBezugspunkt, chGelaendeZuFernSetzen, chGeometrieDesBezugsmodells, chZuFern } from '@/lib/ch/kontext/terrain-abstand';
  import { getGlobalRenderer } from '@/hooks/useBCF';
  import { getCesiumModule } from './cesium-module';
  import type { CesiumViewerLifetime } from './cesium-viewer-lifetime';
@@ -23,13 +23,14 @@ index f9a66a0010f09118a0b6f4a51b74ead91bf3fef7..dd84f7d224589873958fee459e7fc9df
      if (status !== 'ready' || !mapConversion || !projectedCRS) {
        bridgeRef.current = null;
        cameraBridgeRef.current = null;
-@@ -172,6 +175,12 @@ export function useCesiumBridge({
+@@ -172,6 +175,13 @@ export function useCesiumBridge({
              // Trassia (Marco 2026-09-27, TODO 5/58): swisstopo LN02 at the IFC origin.
              // The bridge's modelOrigin is the render-frame geometry centre.
              // Using it here would move the query as model bounds stream in.
 +            // Far from the model that height is not the model's (Marco 2026-12-25, E241).
 +            const zuFern = chZuFern(chAbstandBezugspunkt(
 +              conversion, resolveMapUnitToMetreScale(projectedCRS.mapUnitScale, lengthUnitScale), coordinateInfo,
++              chGeometrieDesBezugsmodells(useViewerStore.getState()),
 +            ));
 +            if (conversion === mapConversion) chGelaendeZuFernSetzen(zuFern);
 +            if (zuFern !== null) return null;
