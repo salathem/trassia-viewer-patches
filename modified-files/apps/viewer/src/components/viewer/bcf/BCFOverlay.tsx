@@ -32,6 +32,7 @@ import { createPortal } from 'react-dom';
 import { useViewerStore } from '@/store';
 import { useTranslation } from '@/i18n';
 import { bcfWord } from '@/lib/ch/bcf-woerter';
+import { chBcfThemaZurSzene } from '@/lib/ch/bcf-modellbezug';
 import { getGlobalRenderer } from '@/hooks/useBCF';
 import { globalIdToExpressId as globalIdToExpressIdLookup } from '@/hooks/bcfIdLookup';
 import { bcfWorldOffset, renderFrameBounds, topicToRenderFrame } from '@/hooks/bcf/viewpoint-world-frame';
@@ -160,7 +161,7 @@ export function BCFOverlay() {
     if (!bcfProject) return [];
     const offset = bcfWorldOffset(models, useViewerStore.getState().geometryResult);
     const bounds = renderFrameBounds(models);
-    return Array.from(bcfProject.topics.values(), (topic) => topicToRenderFrame(topic, offset, bounds));
+    return Array.from(bcfProject.topics.values(), (topic) => topicToRenderFrame(chBcfThemaZurSzene(topic, useViewerStore.getState()), offset, bounds));
   })();
 
   // Compute markers — recomputes when topics, bounds, or loading changes

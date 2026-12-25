@@ -1,0 +1,176 @@
+diff --git a/apps/viewer/src/components/viewer/bcf/BCFOverlay.tsx b/apps/viewer/src/components/viewer/bcf/BCFOverlay.tsx
+index 4c57f3f2c3d606c61bb42ac2e8f7afbd000e549b..efa5f92693ea2c42b53e2cca66b824041ce4395d 100644
+--- a/apps/viewer/src/components/viewer/bcf/BCFOverlay.tsx
++++ b/apps/viewer/src/components/viewer/bcf/BCFOverlay.tsx
+@@ -32,6 +32,7 @@ import { createPortal } from 'react-dom';
+ import { useViewerStore } from '@/store';
+ import { useTranslation } from '@/i18n';
+ import { bcfWord } from '@/lib/ch/bcf-woerter';
++import { chBcfThemaZurSzene } from '@/lib/ch/bcf-modellbezug';
+ import { getGlobalRenderer } from '@/hooks/useBCF';
+ import { globalIdToExpressId as globalIdToExpressIdLookup } from '@/hooks/bcfIdLookup';
+ import { bcfWorldOffset, renderFrameBounds, topicToRenderFrame } from '@/hooks/bcf/viewpoint-world-frame';
+@@ -160,7 +161,7 @@ export function BCFOverlay() {
+     if (!bcfProject) return [];
+     const offset = bcfWorldOffset(models, useViewerStore.getState().geometryResult);
+     const bounds = renderFrameBounds(models);
+-    return Array.from(bcfProject.topics.values(), (topic) => topicToRenderFrame(topic, offset, bounds));
++    return Array.from(bcfProject.topics.values(), (topic) => topicToRenderFrame(chBcfThemaZurSzene(topic, useViewerStore.getState()), offset, bounds));
+   })();
+ 
+   // Compute markers — recomputes when topics, bounds, or loading changes
+diff --git a/apps/viewer/src/hooks/bcf/apply-viewpoint.ts b/apps/viewer/src/hooks/bcf/apply-viewpoint.ts
+index c1952f047f26200e8089403d3512f9f9f0272992..1e695d386e920d7a7732614eb6a7f0c796be5276 100644
+--- a/apps/viewer/src/hooks/bcf/apply-viewpoint.ts
++++ b/apps/viewer/src/hooks/bcf/apply-viewpoint.ts
+@@ -13,6 +13,7 @@ import { toast } from '@/components/ui/toast';
+ import { MAX_SECTION_PLANES } from '@/lib/section/section-plane-set';
+ import { clearSectionCut, showSectionCuts } from '@/store/section-active';
+ import { bcfWorldOffset, renderFrameBounds } from './viewpoint-world-frame';
++import { chBcfStandpunktZurSzene } from '@/lib/ch/bcf-modellbezug';
+ import type { SectionRestoreSession } from './section-restore';
+ import { applyCameraState } from './apply-camera-state';
+ /** Native viewpoint transition shared by the panel and viewer operations. */
+@@ -31,7 +32,8 @@ export function applyNativeBcfViewpoint(viewpoint: BCFViewpoint, renderer: Rende
+ 
+   // Extract state from viewpoint (once, reused for camera, section plane, and selection)
+   const state = extractViewpointState(
+-    viewpointFromWorld(viewpoint, getWorldOffset(), bounds), // world -> render frame (#4806)
++    // Trassia 0119: the topic's file frame -> scene world, then world -> render frame (#4806)
++    viewpointFromWorld(chBcfStandpunktZurSzene(viewpoint, store.bcfProject?.topics.values(), store), getWorldOffset(), bounds),
+     bounds,
+     renderer.getCamera().getDistance() // Use current distance as reference
+   );
+diff --git a/apps/viewer/src/hooks/useBCF.ts b/apps/viewer/src/hooks/useBCF.ts
+index 87e01c2528e9ffc07348f9c18ef4cbbf88dc5ca1..a7192cf59061afb59d8fb5da80923e99d438584e 100644
+--- a/apps/viewer/src/hooks/useBCF.ts
++++ b/apps/viewer/src/hooks/useBCF.ts
+@@ -30,6 +30,7 @@ import {
+ } from './bcfIdLookup';
+ import { headerFilesForNativeViewpoints } from './bcf/header-for-viewpoints';
+ import { bcfWorldOffset, renderFrameBounds, topicToRenderFrame } from './bcf/viewpoint-world-frame';
++import { chBcfStandpunktZurSzene, chBcfThemaZurSzene } from '@/lib/ch/bcf-modellbezug';
+ import { SectionRestoreSession } from './bcf/section-restore';
+ import { applyCameraState } from './bcf/apply-camera-state';
+ import { getGlobalCanvas, getGlobalRenderer } from '../lib/renderer-ref.js';
+@@ -190,7 +191,7 @@ export function useBCF(options: UseBCFOptions = {}): UseBCFResult {
+ 
+       const bounds = getBounds() ?? undefined;
+       const state = extractViewpointState(
+-        viewpointFromWorld(viewpoint, getWorldOffset(), bounds),
++        viewpointFromWorld(chBcfStandpunktZurSzene(viewpoint, useViewerStore.getState().bcfProject?.topics.values(), useViewerStore.getState()), getWorldOffset(), bounds),
+         bounds,
+         renderer.getCamera().getDistance(),
+       );
+@@ -223,7 +224,7 @@ export function useBCF(options: UseBCFOptions = {}): UseBCFResult {
+         return renderer.getScene().getEntityBoundingBox(result.expressId);
+       };
+ 
+-      const markers = computeMarkerPositions([topicToRenderFrame(topic, getWorldOffset(), getBounds())], boundsLookup, {
++      const markers = computeMarkerPositions([topicToRenderFrame(chBcfThemaZurSzene(topic, useViewerStore.getState()), getWorldOffset(), getBounds())], boundsLookup, {
+         targetDistance: renderer.getCamera().getDistance(),
+       });
+ 
+diff --git a/apps/viewer/src/lib/clash/clash-native-export.ts b/apps/viewer/src/lib/clash/clash-native-export.ts
+index 013431653aeb22f0d5cf111c9d947d17df1d13d5..28a0b13315cfa1e7c2ef45804c5ddb1a4228280e 100644
+--- a/apps/viewer/src/lib/clash/clash-native-export.ts
++++ b/apps/viewer/src/lib/clash/clash-native-export.ts
+@@ -8,6 +8,7 @@ import { createBCFFromClashResult } from '@ifc-lite/clash/bcf';
+ import { writeBCF } from '@ifc-lite/bcf';
+ import { getGlobalRenderer } from '@/hooks/useBCF';
+ import { bcfWorldOffset } from '@/hooks/bcf/viewpoint-world-frame';
++import { chBcfStandpunktZurDatei } from '@/lib/ch/bcf-modellbezug';
+ import { filterResultBySeverity } from '@/lib/clash/severity-filter';
+ import type { ClashBcfConfig } from '@/lib/clash/bcf-export-config';
+ import { trackExportCompleted } from '@/lib/analytics';
+@@ -91,6 +92,8 @@ export function createClashExport(
+         maxTopics: config.maxTopics,
+         ...(snapshotProvider ? { snapshotProvider } : {}),
+       });
++      // Trassia 0119: written in the frame of the file each topic names first.
++      for (const topic of project.topics.values()) topic.viewpoints = topic.viewpoints.map((vp) => chBcfStandpunktZurDatei(vp, topic.header, state));
+       const blob = await writeBCF(project);
+       options.signal?.throwIfAborted();
+       await (options.emit ?? downloadBlob)(blob, bcfExportFilename('clashes'));
+diff --git a/apps/viewer/src/store/slices/bcfSlice.ts b/apps/viewer/src/store/slices/bcfSlice.ts
+index f1216f82b8d78b5f1146b96d8f66db9c50877dcb..ccb71596b7cadfe3e2930d3aa5bbf976aeb46555 100644
+--- a/apps/viewer/src/store/slices/bcfSlice.ts
++++ b/apps/viewer/src/store/slices/bcfSlice.ts
+@@ -17,6 +17,7 @@ import type {
+   BCFViewpoint,
+ } from '@ifc-lite/bcf';
+ import { createBcfAutosave, type BcfAutosaveStatus } from '../../lib/bcf-project/autosave.js';
++import { chBcfStandpunktZurDatei, type ChBcfModelle } from '../../lib/ch/bcf-modellbezug.js';
+ 
+ // ============================================================================
+ // Types
+@@ -62,6 +63,7 @@ export interface BCFSlice extends BCFSliceState {
+ 
+   // Viewpoint actions
+   setActiveViewpoint: (viewpointId: string | null) => void;
++  /** `viewpoint` is one captured in the scene; it is stored in the frame of the topic's file (Trassia 0119). */
+   addViewpoint: (topicId: string, viewpoint: BCFViewpoint) => void;
+   updateViewpoint: (topicId: string, viewpointGuid: string, updates: Partial<BCFViewpoint>) => void;
+   deleteViewpoint: (topicId: string, viewpointGuid: string) => void;
+@@ -267,6 +269,8 @@ export const createBcfSlice: StateCreator<BCFSlice, [], [], BCFSlice> = (set, ge
+ 
+     addViewpoint: (topicId, viewpoint) => editProject((state) => {
+       if (!state.bcfProject) return state;
++      // The slice is typed on its own; in the viewer the same state carries the models.
++      const scene = state as BCFSlice & Partial<ChBcfModelle>;
+ 
+       const topic = state.bcfProject.topics.get(topicId);
+       if (!topic) return state;
+@@ -274,7 +278,7 @@ export const createBcfSlice: StateCreator<BCFSlice, [], [], BCFSlice> = (set, ge
+       const newTopics = new Map(state.bcfProject.topics);
+       newTopics.set(topicId, {
+         ...topic,
+-        viewpoints: [...topic.viewpoints, viewpoint],
++        viewpoints: [...topic.viewpoints, scene.models ? chBcfStandpunktZurDatei(viewpoint, topic.header, scene as ChBcfModelle) : viewpoint],
+         modifiedDate: new Date().toISOString(),
+       });
+ 
+diff --git a/packages/bcf/src/viewpoint-frame.test.ts b/packages/bcf/src/viewpoint-frame.test.ts
+index 556d12af7349863e8ccfc83dbe688dc5f547d151..d0c6f3e58f7961bd6889ed3c0db2e3a3e9fdee66 100644
+--- a/packages/bcf/src/viewpoint-frame.test.ts
++++ b/packages/bcf/src/viewpoint-frame.test.ts
+@@ -94,6 +94,15 @@ describe('viewpointFromWorld (#4879)', () => {
+     expect(viewpointFromWorld(legacy, OFFSET, RENDER_BOUNDS)).toBe(legacy);
+   });
+ 
++  it('reads a camera above a kilometre-long road as world, whichever way the road falls', () => {
++    const road = { min: { x: -947, y: -11, z: -2533 }, max: { x: 314, y: 16, z: 803 } };
++    for (const z of [3.5, -3.5]) {
++      const offset = { x: 564, y: -2529, z }, world = localViewpoint();
++      world.perspectiveCamera!.cameraViewPoint = { x: 0, y: 0, z: 100 };
++      expect(viewpointFromWorld(world, offset, road).perspectiveCamera?.cameraViewPoint).toEqual({ x: -564, y: 2529, z: 100 - z });
++    }
++  });
++
+   it('is the identity for a zero offset', () => {
+     const world = localViewpoint();
+     expect(viewpointFromWorld(world, { x: 0, y: 0, z: 0 }, RENDER_BOUNDS)).toBe(world);
+diff --git a/packages/bcf/src/viewpoint-frame.ts b/packages/bcf/src/viewpoint-frame.ts
+index da89de2ef534be53ffe25870fa55d9d3a207c6c5..40dab873edef2bdefe624f9beb341ecd096062ab 100644
+--- a/packages/bcf/src/viewpoint-frame.ts
++++ b/packages/bcf/src/viewpoint-frame.ts
+@@ -90,6 +90,9 @@ export function viewpointFromWorld(
+   return translateViewpoint(viewpoint, { x: -offset.x, y: -offset.y, z: -offset.z });
+ }
+ 
++/** The large-coordinate threshold ifc-lite had while it still wrote render-frame cameras (metres). */
++const LEGACY_MIN_OFFSET = 10_000;
++
+ function isRenderFrameViewpoint(
+   viewpoint: BCFViewpoint,
+   offset: BCFPoint,
+@@ -97,6 +100,9 @@ function isRenderFrameViewpoint(
+ ): boolean {
+   const eye = (viewpoint.perspectiveCamera ?? viewpoint.orthogonalCamera)?.cameraViewPoint;
+   if (!eye || !bounds) return false;
++  // Below that threshold no legacy file exists, and the comparison is a coin toss: a road a few
++  // kilometres long contains both readings, so a valid camera could be thrown off by the offset.
++  if (Math.hypot(offset.x, offset.y, offset.z) < LEGACY_MIN_OFFSET) return false;
+   const asRenderFrame = distanceToBounds(eye, bounds);
+   const asWorld = distanceToBounds({ x: eye.x - offset.x, y: eye.y - offset.y, z: eye.z - offset.z }, bounds);
+   return asRenderFrame < asWorld;
