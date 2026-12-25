@@ -9,7 +9,7 @@ executable form served at https://viewer.trassia.com.
 
 ## Current source offer — IFC-Lite 19.0.0
 
-The 95 numbered patches in `patches/` apply in order to IFC-Lite upstream commit
+The 96 numbered patches in `patches/` apply in order to IFC-Lite upstream commit
 `e1675148569ae8d6ceb536ccae5193215bf92b73` (tag `@ifc-lite/wasm@19.0.0`, viewer 7.9.0).
 The files in `modified-files/` contain the full resulting text of every patch target.
 `LICENSE` contains the unchanged Mozilla Public License 2.0.
@@ -28,6 +28,8 @@ third-party services this deployment does not contact (Gemini images, solar anal
 `0115` is new: the place search of the location map can be replaced by the host (this deployment
 asks the Swiss federal geoportal instead of Nominatim), and figures in the inspector wrap instead of being cut off.
 `0116` is new: this deployment's own panels are listed in the command palette.
+`0118` is new: BCF attachments and reference links survive reading and writing, a view without a
+snapshot no longer inherits another view's picture, and topic status, priority and type are shown in German.
 `0117` is new: German texts can carry Swiss number formatting (`38'370`), and the property editor
 refuses or reads `1'234` and `1,5` instead of silently storing `1`.
 The other patches keep their described purpose; many moved to the files into which
@@ -43,7 +45,7 @@ in the upstream commit named in the next section is a two-line comment on their 
 
 Its original files are available at commit `33ce280`.
 
-The 95 numbered patches in `patches/` apply in order to IFC-Lite upstream commit
+The 96 numbered patches in `patches/` apply in order to IFC-Lite upstream commit
 `1d53ce243af25c7144c1fdb9bac45eea31c434ed` (tag `@ifc-lite/wasm@13.1.0`).
 The resulting tree of patches up to `0106` is `1c346f15f11a20a10ad48578c23c93164b7c0585`;
 `0107` (2026-11-29, map page `karte.html`) adds one Vite entry to

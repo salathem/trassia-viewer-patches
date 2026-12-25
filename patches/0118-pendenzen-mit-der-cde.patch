@@ -1,0 +1,634 @@
+diff --git a/apps/viewer/src/components/viewer/bcf/BCFCreateTopicForm.tsx b/apps/viewer/src/components/viewer/bcf/BCFCreateTopicForm.tsx
+index b70d8e086ffa3bd208a0e44f440e285ca138139b..6b1259c5d8798d4988edd3f102ae637ad1aec5b9 100644
+--- a/apps/viewer/src/components/viewer/bcf/BCFCreateTopicForm.tsx
++++ b/apps/viewer/src/components/viewer/bcf/BCFCreateTopicForm.tsx
+@@ -32,6 +32,7 @@ import { Textarea } from '@/components/ui/textarea';
+ import type { BCFTopic } from '@ifc-lite/bcf';
+ import { useTranslation } from '@/i18n';
+ import { TOPIC_TYPES, TOPIC_STATUSES, PRIORITIES } from './bcfHelpers';
++import { bcfChoices, bcfWord } from '@/lib/ch/bcf-woerter';
+ 
+ // ============================================================================
+ // Types
+@@ -86,7 +87,7 @@ export function BCFCreateTopicForm({
+   capturingSnapshot = false,
+   submitting = false,
+ }: BCFCreateTopicFormProps) {
+-  const { t } = useTranslation();
++  const { t, locale } = useTranslation();
+   // Callers (BCFPanel) may pass a translated override for editing; the
+   // create-form default is resolved here rather than baked into the prop
+   // default so it re-translates on a live locale switch too.
+@@ -99,7 +100,7 @@ export function BCFCreateTopicForm({
+   const [description, setDescription] = useState(initialTopic?.description ?? initialDescription);
+   const [topicType, setTopicType] = useState(initialTopic?.topicType ?? 'Issue');
+   const [topicStatus, setTopicStatus] = useState(initialTopic?.topicStatus ?? 'Open');
+-  const [priority, setPriority] = useState(initialTopic?.priority ?? 'Medium');
++  const [priority, setPriority] = useState(initialTopic ? initialTopic.priority ?? '' : 'Medium');
+   const [assignedTo, setAssignedTo] = useState(initialTopic?.assignedTo ?? '');
+   // `<input type="date">` wants a bare YYYY-MM-DD; topics may carry a full ISO timestamp.
+   const [dueDate, setDueDate] = useState((initialDueDate ?? '').split('T')[0]);
+@@ -123,7 +124,7 @@ export function BCFCreateTopicForm({
+           description: description.trim() || undefined,
+           topicType,
+           topicStatus,
+-          priority,
++          priority: priority || undefined,
+           assignedTo: assignedTo.trim() || undefined,
+           // Round-trip the original ISO timestamp when the date is unchanged, so
+           // editing another field doesn't drop an imported topic's time/offset.
+@@ -221,9 +222,9 @@ export function BCFCreateTopicForm({
+               <SelectValue />
+             </SelectTrigger>
+             <SelectContent>
+-              {TOPIC_TYPES.map((type) => (
++              {bcfChoices(TOPIC_TYPES, initialTopic?.topicType).map((type) => (
+                 <SelectItem key={type} value={type}>
+-                  {type}
++                  {bcfWord(type, locale)}
+                 </SelectItem>
+               ))}
+             </SelectContent>
+@@ -237,9 +238,9 @@ export function BCFCreateTopicForm({
+               <SelectValue />
+             </SelectTrigger>
+             <SelectContent>
+-              {TOPIC_STATUSES.map((s) => (
++              {bcfChoices(TOPIC_STATUSES, initialTopic?.topicStatus).map((s) => (
+                 <SelectItem key={s} value={s}>
+-                  {s}
++                  {bcfWord(s, locale)}
+                 </SelectItem>
+               ))}
+             </SelectContent>
+@@ -253,9 +254,9 @@ export function BCFCreateTopicForm({
+               <SelectValue />
+             </SelectTrigger>
+             <SelectContent>
+-              {PRIORITIES.map((p) => (
++              {bcfChoices(PRIORITIES, initialTopic?.priority).map((p) => (
+                 <SelectItem key={p} value={p}>
+-                  {p}
++                  {bcfWord(p, locale)}
+                 </SelectItem>
+               ))}
+             </SelectContent>
+diff --git a/apps/viewer/src/components/viewer/bcf/BCFOverlay.tsx b/apps/viewer/src/components/viewer/bcf/BCFOverlay.tsx
+index 57790e1cc65223c0e1e2a769e52963d22a95fbf1..4c57f3f2c3d606c61bb42ac2e8f7afbd000e549b 100644
+--- a/apps/viewer/src/components/viewer/bcf/BCFOverlay.tsx
++++ b/apps/viewer/src/components/viewer/bcf/BCFOverlay.tsx
+@@ -31,6 +31,7 @@ import { useCallback, useMemo, useRef, useState } from 'react';
+ import { createPortal } from 'react-dom';
+ import { useViewerStore } from '@/store';
+ import { useTranslation } from '@/i18n';
++import { bcfWord } from '@/lib/ch/bcf-woerter';
+ import { getGlobalRenderer } from '@/hooks/useBCF';
+ import { globalIdToExpressId as globalIdToExpressIdLookup } from '@/hooks/bcfIdLookup';
+ import { bcfWorldOffset, renderFrameBounds, topicToRenderFrame } from '@/hooks/bcf/viewpoint-world-frame';
+@@ -122,7 +123,7 @@ function Connector({ from, to, color }: { from: Vec3; to: Vec3; color: string })
+ // ============================================================================
+ 
+ export function BCFOverlay() {
+-  const { t } = useTranslation();
++  const { t, locale } = useTranslation();
+   const [hoveredGuid, setHoveredGuid] = useState<string | null>(null);
+ 
+   // Store selectors
+@@ -224,8 +225,8 @@ export function BCFOverlay() {
+               <div className="w-45 font-mono text-2xs leading-relaxed">
+                 <p className="font-semibold truncate">{marker.title}</p>
+                 <p className="mt-0.5 text-2xs uppercase tracking-wide text-muted-foreground">
+-                  {marker.status}
+-                  {marker.priority ? ` · ${marker.priority}` : ''}
++                  {bcfWord(marker.status, locale)}
++                  {marker.priority ? ` · ${bcfWord(marker.priority, locale)}` : ''}
+                   {marker.commentCount > 0
+                     ? ` · ${t('bcf.topicDetail.commentCount', { count: marker.commentCount })}`
+                     : ''}
+diff --git a/apps/viewer/src/components/viewer/bcf/BCFTopicDetail.tsx b/apps/viewer/src/components/viewer/bcf/BCFTopicDetail.tsx
+index 8f4ff7c539571eac8a3d5fba303eb82c6795a703..4a6d3f7887f89445681a238672f5ed84cf57e69e 100644
+--- a/apps/viewer/src/components/viewer/bcf/BCFTopicDetail.tsx
++++ b/apps/viewer/src/components/viewer/bcf/BCFTopicDetail.tsx
+@@ -36,6 +36,7 @@ import { PlainButton } from '@/components/ui/plain-button';
+ import type { BCFTopic, BCFViewpoint } from '@ifc-lite/bcf';
+ import { useTranslation } from '@/i18n';
+ import { PriorityBadge, formatDate, formatDateTime, TOPIC_STATUSES } from './bcfHelpers';
++import { bcfChoices, bcfWord } from '@/lib/ch/bcf-woerter';
+ // ============================================================================
+ // Types
+ // ============================================================================
+@@ -86,7 +87,7 @@ export function BCFTopicDetail({
+   hasIsolation,
+   hasHiddenEntities,
+ }: BCFTopicDetailProps) {
+-  const { t } = useTranslation();
++  const { t, locale } = useTranslation();
+   const [commentText, setCommentText] = useState('');
+   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+   const [selectedViewpointGuid, setSelectedViewpointGuid] = useState<string | null>(null);
+@@ -167,9 +168,9 @@ export function BCFTopicDetail({
+                   <SelectValue />
+                 </SelectTrigger>
+                 <SelectContent>
+-                  {TOPIC_STATUSES.map((status) => (
++                  {bcfChoices(TOPIC_STATUSES, topic.topicStatus).map((status) => (
+                     <SelectItem key={status} value={status}>
+-                      {status}
++                      {bcfWord(status, locale)}
+                     </SelectItem>
+                   ))}
+                 </SelectContent>
+@@ -177,7 +178,7 @@ export function BCFTopicDetail({
+               <PriorityBadge priority={topic.priority} />
+               {topic.topicType && (
+                 <Badge variant="outline" className="text-xs">
+-                  {topic.topicType}
++                  {bcfWord(topic.topicType, locale)}
+                 </Badge>
+               )}
+             </div>
+diff --git a/apps/viewer/src/components/viewer/bcf/BCFTopicList.tsx b/apps/viewer/src/components/viewer/bcf/BCFTopicList.tsx
+index 27754e7090248b91319a176c5e1ce2b1f8f4fb09..1f385281fe023cb74a3a38de9e2e6207ec312cea 100644
+--- a/apps/viewer/src/components/viewer/bcf/BCFTopicList.tsx
++++ b/apps/viewer/src/components/viewer/bcf/BCFTopicList.tsx
+@@ -35,6 +35,7 @@ import { PlainButton } from '@/components/ui/plain-button';
+ import type { BCFTopic } from '@ifc-lite/bcf';
+ import { useTranslation } from '@/i18n';
+ import { StatusBadge, PriorityBadge, formatDate, TOPIC_STATUSES } from './bcfHelpers';
++import { bcfChoices, bcfWord } from '@/lib/ch/bcf-woerter';
+ 
+ // ============================================================================
+ // Types
+@@ -65,7 +66,7 @@ export function BCFTopicList({
+   author,
+   onSetAuthor,
+ }: BCFTopicListProps) {
+-  const { t } = useTranslation();
++  const { t, locale } = useTranslation();
+   const emailInputId = useId();
+   const [editingEmail, setEditingEmail] = useState(false);
+   const [emailInput, setEmailInput] = useState(author);
+@@ -112,9 +113,9 @@ export function BCFTopicList({
+           </SelectTrigger>
+           <SelectContent>
+             <SelectItem value="all">{t('bcf.topicList.allStatuses')}</SelectItem>
+-            {TOPIC_STATUSES.map((status) => (
++            {bcfChoices(TOPIC_STATUSES, ...topics.map((topic) => topic.topicStatus)).map((status) => (
+               <SelectItem key={status} value={status.toLowerCase()}>
+-                {status}
++                {bcfWord(status, locale)}
+               </SelectItem>
+             ))}
+           </SelectContent>
+diff --git a/apps/viewer/src/components/viewer/bcf/bcfHelpers.tsx b/apps/viewer/src/components/viewer/bcf/bcfHelpers.tsx
+index ed39044e6fd851ade39e7a1e4b0c1361e7d65ed7..27e80f299d2ccfd077e0140b2d39d5324e1e0bc5 100644
+--- a/apps/viewer/src/components/viewer/bcf/bcfHelpers.tsx
++++ b/apps/viewer/src/components/viewer/bcf/bcfHelpers.tsx
+@@ -10,6 +10,7 @@ import { useMemo } from 'react';
+ import { AlertCircle, CheckCircle, Clock } from 'lucide-react';
+ import { Badge } from '@/components/ui/badge';
+ import { useTranslation } from '@/i18n';
++import { bcfWord } from '@/lib/ch/bcf-woerter';
+ 
+ // ============================================================================
+ // Constants
+@@ -24,7 +25,7 @@ export const PRIORITIES = ['High', 'Medium', 'Low'];
+ // ============================================================================
+ 
+ export function StatusBadge({ status }: { status?: string }) {
+-  const { t } = useTranslation();
++  const { t, locale } = useTranslation();
+   const variant = useMemo(() => {
+     switch (status?.toLowerCase()) {
+       case 'open':
+@@ -56,17 +57,18 @@ export function StatusBadge({ status }: { status?: string }) {
+   return (
+     <Badge variant={variant} className="text-xs gap-1">
+       <Icon className="h-3 w-3" />
+-      {status || t('bcf.helpers.statusOpen')}
++      {status ? bcfWord(status, locale) : t('bcf.helpers.statusOpen')}
+     </Badge>
+   );
+ }
+ 
+ /** Priority is a word on a muted chip; status is never hue (IFClite). */
+ export function PriorityBadge({ priority }: { priority?: string }) {
++  const { locale } = useTranslation();
+   if (!priority) return null;
+   return (
+     <Badge variant="outline" className="bg-muted text-xs text-foreground">
+-      {priority}
++      {bcfWord(priority, locale)}
+     </Badge>
+   );
+ }
+diff --git a/apps/viewer/src/lib/bcf-project/project-codec.ts b/apps/viewer/src/lib/bcf-project/project-codec.ts
+index 66ff5268d6945651b6a8ab004a0bebb1949189e1..a465937a3dbe632a506fc61bf47bddb0c871e4d9 100644
+--- a/apps/viewer/src/lib/bcf-project/project-codec.ts
++++ b/apps/viewer/src/lib/bcf-project/project-codec.ts
+@@ -3,7 +3,7 @@
+  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
+ 
+ import type {
+-  BCFBitmap, BCFBimSnippet, BCFClippingPlane, BCFColoring, BCFComment, BCFComponent, BCFComponents,
++  BCFAttachment, BCFBitmap, BCFBimSnippet, BCFClippingPlane, BCFColoring, BCFComment, BCFComponent, BCFComponents,
+   BCFDocumentReference, BCFExtensions, BCFHeaderFile, BCFLine, BCFOrthogonalCamera, BCFPerspectiveCamera,
+   BCFPoint, BCFProject, BCFTopic, BCFViewpoint, BCFViewSetupHints, BCFVisibility,
+ } from '@ifc-lite/bcf';
+@@ -75,7 +75,9 @@ const documentReference = shape<BCFDocumentReference>({
+   guid: optionalText, isExternal: optional(boolean), referencedDocument: optionalText,
+   documentGuid: optionalText, url: optionalText, description: optionalText,
+ });
++const attachment = shape<BCFAttachment>({ path: guid, base64 });
+ const topic = shape<SavedTopic>({
++  referenceLinks: optionalTexts, attachments: optional(list(attachment)),
+   guid, serverAssignedId: optionalText, title: text, description: optionalText, topicType: optionalText, topicStatus: optionalText, priority: optionalText,
+   index: optional(number), creationDate: optionalText, creationAuthor: optionalText, modifiedDate: optionalText,
+   modifiedAuthor: optionalText, dueDate: optionalText, assignedTo: optionalText, stage: optionalText, labels: optionalTexts,
+@@ -84,7 +86,7 @@ const topic = shape<SavedTopic>({
+ });
+ const project = shape<SavedProject>({
+   version: v => v === '2.1' || v === '3.0', projectId: optionalText, name: optionalText,
+-  extensions: optional(extensions), topics: list(topic),
++  extensions: optional(extensions), topics: list(topic), attachments: optional(list(attachment)),
+ });
+ 
+ function parseProject(data: string): SavedProject | null {
+diff --git a/packages/bcf/src/attachments.test.ts b/packages/bcf/src/attachments.test.ts
+new file mode 100644
+index 0000000000000000000000000000000000000000..c945592090650b6b6e3e3a373b8c194997d1c856
+--- /dev/null
++++ b/packages/bcf/src/attachments.test.ts
+@@ -0,0 +1,53 @@
++/* This Source Code Form is subject to the terms of the Mozilla Public
++ * License, v. 2.0. If a copy of the MPL was not distributed with this
++ * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
++
++import { describe, expect, it } from 'vitest';
++import { readFileSync } from 'node:fs';
++import JSZip from 'jszip';
++import { validateXML } from 'xmllint-wasm';
++import { readBCF } from './reader.js';
++import { writeBCF } from './writer.js';
++
++const topicGuid = '7f0f1c1e-8f1b-4a55-9d3b-2f1f0c7d5a10';
++const xsd = (version: string, file: string) =>
++  readFileSync(new URL(`./__fixtures__/schemas/v${version.replace('.', '_')}/${file}`, import.meta.url), 'utf8');
++
++async function archive(version: '2.1' | '3.0'): Promise<ArrayBuffer> {
++  const zip = new JSZip();
++  const links = '<ReferenceLink>https://example.com/?a=1&amp;b=2</ReferenceLink>';
++  zip.file('bcf.version', `<?xml version="1.0"?><Version VersionId="${version}"/>`);
++  zip.file(`${topicGuid}/markup.bcf`, `<?xml version="1.0"?><Markup><Topic Guid="${topicGuid}" TopicType="Issue" TopicStatus="Open">`
++    + (version === '3.0' ? `<ReferenceLinks>${links}</ReferenceLinks>` : links)
++    + '<Title>Beilagen</Title><CreationDate>2026-12-25T03:00:00Z</CreationDate><CreationAuthor>a@example.com</CreationAuthor></Topic></Markup>');
++  zip.file(`${topicGuid}/notiz.txt`, 'Notiz');
++  zip.file(`${topicGuid}/sub/teil.ifc`, 'ISO-10303-21;');
++  zip.file('documents/plan.pdf', new Uint8Array([0, 255, 128, 7]));
++  zip.file('../boese.txt', 'x');
++  return zip.generateAsync({ type: 'arraybuffer' });
++}
++
++describe('attachments and links survive reading and writing (Trassia)', () => {
++  for (const version of ['2.1', '3.0'] as const) {
++    it(`BCF ${version}`, async () => {
++      const once = await readBCF(await archive(version));
++      const out = await (await writeBCF(once)).arrayBuffer();
++      const zip = await JSZip.loadAsync(out);
++      expect(await zip.file(`${topicGuid}/notiz.txt`)?.async('string')).toBe('Notiz');
++      expect(await zip.file(`${topicGuid}/sub/teil.ifc`)?.async('string')).toBe('ISO-10303-21;');
++      expect([...(await zip.file('documents/plan.pdf')!.async('uint8array'))]).toEqual([0, 255, 128, 7]);
++      expect(Object.keys(zip.files).filter((name) => /boese/.test(name) && name.includes('..'))).toEqual([]);
++
++      const markup = await zip.file(`${topicGuid}/markup.bcf`)!.async('string');
++      const result = await validateXML({
++        xml: [{ fileName: 'subject.xml', contents: markup }], schema: [xsd(version, 'markup.xsd')],
++        preload: version === '3.0' ? [{ fileName: 'shared-types.xsd', contents: xsd('3.0', 'shared-types.xsd') }] : [],
++      });
++      expect(result.errors.map((e) => e.message)).toEqual([]);
++
++      const again = await readBCF(out);
++      expect([...again.topics.values()][0].referenceLinks).toEqual(['https://example.com/?a=1&b=2']);
++      expect([...again.topics.values()][0].attachments).toEqual([...once.topics.values()][0].attachments);
++    });
++  }
++});
+diff --git a/packages/bcf/src/attachments.ts b/packages/bcf/src/attachments.ts
+new file mode 100644
+index 0000000000000000000000000000000000000000..6592f57490a6007197bf2d23eeff8e96a64d8870
+--- /dev/null
++++ b/packages/bcf/src/attachments.ts
+@@ -0,0 +1,78 @@
++/* This Source Code Form is subject to the terms of the Mozilla Public
++ * License, v. 2.0. If a copy of the MPL was not distributed with this
++ * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
++
++/**
++ * Trassia: files of a BCF archive the topic model only names (attached
++ * documents, the BIM snippet file, bitmap images, `documents.xml`,
++ * `extensions.xml`).
++ *
++ * The reader used to skip them, so opening a file and saving it again dropped
++ * every attachment while the markup still pointed at it. They are carried as
++ * they are and written back under the same name.
++ */
++
++import type JSZip from 'jszip';
++import type { BCFAttachment } from './types.js';
++import type { BcfArchive } from './writer-archive.js';
++import { readEntryCapped, type ExpansionBudget } from './reader-limits.js';
++import { unescapeXml } from './xml-text.js';
++
++/** A plain relative path: no `..`, no root, no drive, no empty part. */
++function isPlainPath(path: string): boolean {
++  return path.length > 0 && !/[\\:\u0000-\u001f]/.test(path)
++    && path.split('/').every((part) => part !== '' && part !== '.' && part !== '..');
++}
++
++/** Files directly owned by `folder`, not by a topic folder nested in it. */
++function ownEntries(zip: JSZip, folder: string, topicFolders: Iterable<string>): { path: string; entry: JSZip.JSZipObject }[] {
++  const nested = [...topicFolders].map((f) => `${f}/`).filter((f) => f !== folder && f.startsWith(folder));
++  return Object.values(zip.files)
++    .filter((entry) => !entry.dir && entry.name.startsWith(folder) && !nested.some((f) => entry.name.startsWith(f)))
++    .map((entry) => ({ path: entry.name.slice(folder.length), entry }))
++    .filter(({ path }) => isPlainPath(path) && !/(?:^|\/)(?:__MACOSX\/|\.DS_Store$)/i.test(path));
++}
++
++async function load(entries: { path: string; entry: JSZip.JSZipObject }[], budget: ExpansionBudget): Promise<BCFAttachment[] | undefined> {
++  const out: BCFAttachment[] = [];
++  for (const { path, entry } of entries) out.push({ path, base64: toBase64(await readEntryCapped(entry, 'uint8array', budget)) });
++  return out.length > 0 ? out : undefined;
++}
++
++/** Attachments inside one topic folder. Views and their snapshots are read elsewhere. */
++export function readTopicAttachments(
++  zip: JSZip, topicFolder: string, topicFolders: Iterable<string>, markup: string, budget: ExpansionBudget,
++): Promise<BCFAttachment[] | undefined> {
++  const entries = ownEntries(zip, `${topicFolder}/`, topicFolders);
++  const views = new Set(entries.filter(({ path }) => /\.bcfv$/i.test(path)).map(({ path }) => path.replace(/\.bcfv$/i, '').toLowerCase()));
++  const snapshots = new Set([...markup.matchAll(/<Snapshot>([^<]+)<\/Snapshot>/g)].map((m) => unescapeXml(m[1])));
++  return load(entries.filter(({ path }) => !/^markup\.bcf$|\.bcfv$/i.test(path) && !snapshots.has(path)
++    && !/^(?:snapshot|snapshot_[^/]*|[^/]*_snapshot)\.(?:png|jpe?g)$/i.test(path)
++    && !(/\.(?:png|jpe?g)$/i.test(path) && views.has(path.replace(/\.[^.]*$/, '').toLowerCase()))), budget);
++}
++
++/** Attachments outside every topic folder, e.g. BCF 3.0 `documents/`. */
++export function readProjectAttachments(
++  zip: JSZip, root: string, topicFolders: Iterable<string>, budget: ExpansionBudget,
++): Promise<BCFAttachment[] | undefined> {
++  return load(ownEntries(zip, root, topicFolders)
++    .filter(({ path }) => !/^(?:bcf\.version|project\.bcfp)$|(?:^|\/)markup\.bcf$/i.test(path)), budget);
++}
++
++/** Write attachments back. A file the writer made itself always wins. */
++export function writeAttachments(zip: BcfArchive, folder: string, attachments: readonly BCFAttachment[] | undefined): void {
++  for (const { path, base64 } of attachments ?? []) {
++    if (isPlainPath(path) && !zip.has(folder + path)) zip.file(folder + path, fromBase64(base64));
++  }
++}
++
++function toBase64(bytes: Uint8Array): string {
++  const parts: string[] = [];
++  // Multiples of three, so only the last part can need padding.
++  for (let i = 0; i < bytes.length; i += 12_288) parts.push(btoa(String.fromCharCode(...bytes.subarray(i, i + 12_288))));
++  return parts.join('');
++}
++
++function fromBase64(text: string): Uint8Array {
++  return Uint8Array.from(atob(text), (c) => c.charCodeAt(0));
++}
+diff --git a/packages/bcf/src/index.ts b/packages/bcf/src/index.ts
+index 699e8e322916c6532f50f847b1cb79fabf3f1e0e..0545342b323cbad58a8996631de5d6378b9a30e5 100644
+--- a/packages/bcf/src/index.ts
++++ b/packages/bcf/src/index.ts
+@@ -21,6 +21,7 @@ export type {
+   // Topic
+   BCFTopic,
+   BCFComment,
++  BCFAttachment,
+   BCFBimSnippet,
+   BCFDocumentReference,
+   // Viewpoint
+diff --git a/packages/bcf/src/reader-viewpoints.ts b/packages/bcf/src/reader-viewpoints.ts
+index 2294d43757745748d54d4c2b420f564dc997ede7..8154b21dec3822e4de4d3c23498a3cc203aabdc0 100644
+--- a/packages/bcf/src/reader-viewpoints.ts
++++ b/packages/bcf/src/reader-viewpoints.ts
+@@ -96,6 +96,15 @@ export async function parseViewpoints(
+     }
+   }
+ 
++  // Trassia: a snapshot the markup assigns to one viewpoint is never a guess for
++  // another. A view without <Snapshot> used to inherit the first view's
++  // snapshot.png and wrote that wrong picture back on export.
++  // Matched by .bcfv name, not Guid: some writers spell the Guid differently.
++  const claimedByOther = (snapshotPath: string, viewpointPath: string): boolean =>
++    [...viewpointInfoMap.values()].some((info) => info.snapshotFile && info.viewpointFile
++      && `${topicFolder}/${info.snapshotFile}` === snapshotPath
++      && `${topicFolder}/${info.viewpointFile}` !== viewpointPath);
++
+   // Find viewpoint files; extension matched case-insensitively like the
+   // topic-folder regex's `/i` above -- `viewpoint.BCFV` was silently lost.
+   const viewpointFiles: string[] = [];
+@@ -158,6 +167,7 @@ export async function parseViewpoints(
+           ];
+ 
+           for (const path of pathsToTry) {
++            if (claimedByOther(path, viewpointPath)) continue;
+             snapshotFile = zip.file(path);
+             if (snapshotFile) {
+               if (path.toLowerCase().endsWith('.jpg') || path.toLowerCase().endsWith('.jpeg')) {
+diff --git a/packages/bcf/src/reader.test.ts b/packages/bcf/src/reader.test.ts
+index 14b1ade7007c9671f5ec7985a6a60a2012527023..c312e028bfbcc40afa20c0bc9ad5041eba191ed2 100644
+--- a/packages/bcf/src/reader.test.ts
++++ b/packages/bcf/src/reader.test.ts
+@@ -677,6 +677,27 @@ describe('BCF Reader - buildingSMART Test Files', () => {
+       expect(vp.snapshotData).toBeDefined();
+     });
+ 
++    it('does not lend a snapshot to a viewpoint whose markup names none (Trassia CDE export)', async () => {
++      const topicGuid = '7f0f1c1e-8f1b-4a55-9d3b-2f1f0c7d5a10';
++      const first = '11111111-1111-4111-8111-111111111111';
++      const second = '22222222-2222-4222-8222-222222222222';
++      const view = (guid: string) => `<?xml version="1.0" encoding="UTF-8"?><VisualizationInfo Guid="${guid}"><Components><Selection/>`
++        + '<Visibility DefaultVisibility="true"/></Components></VisualizationInfo>';
++      const zip = new JSZip();
++      zip.file('bcf.version', '<?xml version="1.0" encoding="UTF-8"?><Version VersionId="2.1"><DetailedVersion>2.1</DetailedVersion></Version>');
++      zip.file(`${topicGuid}/markup.bcf`, `<?xml version="1.0" encoding="UTF-8"?><Markup><Topic Guid="${topicGuid}"><Title>Zwei Ansichten</Title>`
++        + '<CreationDate>2026-12-25T03:00:00Z</CreationDate><CreationAuthor>a@example.com</CreationAuthor></Topic>'
++        + `<Viewpoints Guid="${first}"><Viewpoint>viewpoint.bcfv</Viewpoint><Snapshot>snapshot.png</Snapshot></Viewpoints>`
++        + `<Viewpoints Guid="${second}"><Viewpoint>object.bcfv</Viewpoint></Viewpoints></Markup>`);
++      zip.file(`${topicGuid}/viewpoint.bcfv`, view(first));
++      zip.file(`${topicGuid}/object.bcfv`, view(second));
++      zip.file(`${topicGuid}/snapshot.png`, new Uint8Array([0x89, 0x50, 0x4e, 0x47]));
++      const project = await readBCF(await zip.generateAsync({ type: 'arraybuffer' }));
++      const views = [...project.topics.values()][0].viewpoints;
++      expect(views.find((v) => v.guid === first)?.snapshot).toBeDefined();
++      expect(views.find((v) => v.guid === second)?.snapshot).toBeUndefined();
++    });
++
+     it('still finds the buildingSMART-fixture snapshot via the plural tag (regression against PerspectiveCamera.bcf)', async () => {
+       const filePath = join(TEST_DATA_DIR, 'PerspectiveCamera.bcf');
+       const buffer = await readFile(filePath);
+diff --git a/packages/bcf/src/reader.ts b/packages/bcf/src/reader.ts
+index 9cfb55cdb2c2830f5497e970622e15ab645551d4..8de713fed44ed209df01e9f9251905d8c3267ea4 100644
+--- a/packages/bcf/src/reader.ts
++++ b/packages/bcf/src/reader.ts
+@@ -36,6 +36,7 @@ import {
+   parseHeaderFiles,
+ } from './reader-markup.js';
+ import { parseViewpoints } from './reader-viewpoints.js';
++import { readProjectAttachments, readTopicAttachments } from './attachments.js';
+ 
+ /**
+  * Parse a BCF file (.bcfzip) into a BCFProject
+@@ -85,6 +86,7 @@ export async function readBCF(
+ 
+   // Read topics
+   const topics = await readTopics(zip, budget, version.versionId, root, warn);
++  const attachments = await readProjectAttachments(zip, root, discoverTopicMarkupPaths(zip, root, () => {}).keys(), budget);
+ 
+   return {
+     version: version.versionId,
+@@ -92,6 +94,7 @@ export async function readBCF(
+     name,
+     topics,
+     extensions,
++    ...(attachments ? { attachments } : {}),
+   };
+ }
+ 
+@@ -168,7 +171,7 @@ async function readTopics(zip: JSZip, budget: ExpansionBudget, versionId: '2.1'
+   // Parse each topic
+   for (const [topicGuid, markupPath] of topicFolders) {
+     try {
+-      const topic = await readTopic(zip, topicGuid, markupPath, budget, versionId, warn);
++      const topic = await readTopic(zip, topicGuid, markupPath, budget, versionId, warn, topicFolders.keys());
+       if (topic) {
+         // A second topic folder whose internal Topic/@Guid collides with one
+         // already parsed must not silently overwrite it in the map -- that
+@@ -198,7 +201,7 @@ async function readTopics(zip: JSZip, budget: ExpansionBudget, versionId: '2.1'
+ /**
+  * Read a single topic from the BCF archive
+  */
+-async function readTopic(zip: JSZip, topicFolder: string, markupPath: string, budget: ExpansionBudget, versionId: '2.1' | '3.0', warn: ReportWarning): Promise<BCFTopic | null> {
++async function readTopic(zip: JSZip, topicFolder: string, markupPath: string, budget: ExpansionBudget, versionId: '2.1' | '3.0', warn: ReportWarning, topicFolders: Iterable<string>): Promise<BCFTopic | null> {
+   const markupFile = zip.file(markupPath);
+   if (!markupFile) {
+     return null;
+@@ -262,6 +265,10 @@ async function readTopic(zip: JSZip, topicFolder: string, markupPath: string, bu
+     if (relatedGuid) relatedTopics.push(relatedGuid);
+   }
+ 
++  const referenceLinks = [...topicContent.matchAll(/<ReferenceLink>[\s\S]*?<\/ReferenceLink>/g)]
++    .flatMap((match) => extractElement(match[0], 'ReferenceLink') || []);
++  const attachments = await readTopicAttachments(zip, topicFolder, topicFolders, markupContent, budget);
++
+   // Parse comments
+   const comments = parseComments(markupContent);
+ 
+@@ -286,6 +293,8 @@ async function readTopic(zip: JSZip, topicFolder: string, markupPath: string, bu
+     assignedTo,
+     stage,
+     labels: labels.length > 0 ? labels : undefined,
++    ...(referenceLinks.length > 0 ? { referenceLinks } : {}),
++    ...(attachments ? { attachments } : {}),
+     bimSnippet,
+     documentReferences: documentReferences.length > 0 ? documentReferences : undefined,
+     relatedTopics: relatedTopics.length > 0 ? relatedTopics : undefined,
+diff --git a/packages/bcf/src/types.ts b/packages/bcf/src/types.ts
+index f4f345c8aaee4cc6120de1f54a1ffd3c2771f3b8..f448f9c13ca74d288bc1b662aae9a1bc9f2b2afb 100644
+--- a/packages/bcf/src/types.ts
++++ b/packages/bcf/src/types.ts
+@@ -23,6 +23,15 @@ export interface BCFProject {
+   topics: Map<string, BCFTopic>;
+   /** Extensions schema (allowed topic types, statuses, etc.) */
+   extensions?: BCFExtensions;
++  /** Trassia: archive files outside the topic folders that nothing above models, e.g. 3.0 `documents/`. */
++  attachments?: BCFAttachment[];
++}
++
++/** Trassia: a file carried through reading and writing unchanged. */
++export interface BCFAttachment {
++  /** Path relative to the archive root or the topic folder. */
++  path: string;
++  base64: string;
+ }
+ 
+ export interface BCFExtensions {
+@@ -87,6 +96,10 @@ export interface BCFTopic {
+   stage?: string;
+   /** Labels for categorization */
+   labels?: string[];
++  /** Trassia: links of the topic (`ReferenceLink`). */
++  referenceLinks?: string[];
++  /** Trassia: files in the topic folder that documents, snippet or bitmaps refer to. */
++  attachments?: BCFAttachment[];
+   /** Referenced BIM snippet */
+   bimSnippet?: BCFBimSnippet;
+   /** Document references */
+diff --git a/packages/bcf/src/writer-archive.ts b/packages/bcf/src/writer-archive.ts
+index 65765d21be63752abcd59340c6828883478048ad..e264ed8c3a58f2e9c5ebc0dafa59e2a7d3ee3818 100644
+--- a/packages/bcf/src/writer-archive.ts
++++ b/packages/bcf/src/writer-archive.ts
+@@ -25,6 +25,10 @@ export class BcfArchive {
+   // would reorder.
+   private readonly entries = new Map<string, Uint8Array>();
+ 
++  has(path: string): boolean {
++    return this.entries.has(path);
++  }
++
+   /** Add (or replace) a file entry. Strings are encoded as UTF-8. */
+   file(path: string, content: string | Uint8Array): void {
+     this.entries.set(path, typeof content === 'string' ? strToU8(content) : content);
+diff --git a/packages/bcf/src/writer-markup.ts b/packages/bcf/src/writer-markup.ts
+index d423848d0274fa4a3f5b4bd230eb7353a1dd96a2..bde27ad951972ab4bb80ecbe9f26f752819ca9cf 100644
+--- a/packages/bcf/src/writer-markup.ts
++++ b/packages/bcf/src/writer-markup.ts
+@@ -115,8 +115,15 @@ export function writeMarkupFile(
+   }
+ 
+   content += `
+-  <Topic Guid="${escapeXml(bcfGuid(topic.guid, version))}"${topic.topicType ? ` TopicType="${escapeXml(topic.topicType)}"` : ''}${topic.topicStatus ? ` TopicStatus="${escapeXml(topic.topicStatus)}"` : ''}>
+-    <Title>${escapeXml(topic.title)}</Title>`;
++  <Topic Guid="${escapeXml(bcfGuid(topic.guid, version))}"${topic.topicType ? ` TopicType="${escapeXml(topic.topicType)}"` : ''}${topic.topicStatus ? ` TopicStatus="${escapeXml(topic.topicStatus)}"` : ''}>`;
++
++  // Links come before the title in both schemas; 3.0 wraps them and refuses blank ones.
++  const links = (topic.referenceLinks ?? []).map(escapeXml).filter((link) => !XML_WHITESPACE_ONLY.test(link));
++  if (links.length > 0) {
++    const entries = links.map((link) => `\n    <ReferenceLink>${link}</ReferenceLink>`).join('');
++    content += version === '3.0' ? `\n    <ReferenceLinks>${entries}\n    </ReferenceLinks>` : entries;
++  }
++  content += `\n    <Title>${escapeXml(topic.title)}</Title>`;
+ 
+   // Order below (Title, Priority, Index, Labels, CreationDate,
+   // CreationAuthor, ModifiedDate, ModifiedAuthor, DueDate, AssignedTo,
+diff --git a/packages/bcf/src/writer.ts b/packages/bcf/src/writer.ts
+index 6759593d63c5833368708da1a2b767059fbb0b35..5294a0a6aa61c3db64a646456b7e92e82351b6f2 100644
+--- a/packages/bcf/src/writer.ts
++++ b/packages/bcf/src/writer.ts
+@@ -26,6 +26,7 @@ import {
+ import { escapeXml } from './xml-text.js';
+ import { generateUuid } from '@ifc-lite/encoding';
+ import { assertNoCaseOnlyGuidClashes, bcfGuid } from './xsd-guid.js';
++import { writeAttachments } from './attachments.js';
+ import { viewpointFileName, type ViewpointFileName } from './writer-viewpoint-filename.js';
+ import { BcfArchive, sanitizeZipComponent } from './writer-archive.js';
+ import { writeComponents } from './writer-components.js';
+@@ -55,6 +56,8 @@ export async function writeBCF(project: BCFProject): Promise<Blob> {
+     await writeTopicFolder(zip, topic, project.version, usedFolderNames);
+   }
+ 
++  writeAttachments(zip, '', project.attachments);
++
+   return zip.toBlob();
+ }
+ 
+@@ -162,6 +165,7 @@ async function writeTopicFolder(
+   for (let i = 0; i < topic.viewpoints.length; i++) {
+     await writeViewpointFiles(zip, folderName, topic.viewpoints[i], viewpointFileNames[i], version, snapshotBytes[i]);
+   }
++  writeAttachments(zip, `${folderName}/`, topic.attachments);
+ }
+ 
+ /**
