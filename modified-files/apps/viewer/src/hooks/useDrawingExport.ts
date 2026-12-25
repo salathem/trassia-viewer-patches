@@ -422,9 +422,9 @@ function useDrawingExport(params: UseDrawingExportParams): UseDrawingExportResul
   const models = useViewerStore(s => s.models); const anchor = useViewerStore(s => s.anchorModelIdOverride);
   const georef = useViewerStore(s => s.georefMutations); const revision = useViewerStore(s => s.mutationVersion);
   const dimensionGraphicsAt = useExportDimensionGraphics(params.measure2DResults);
-  // eslint-disable-next-line react-hooks/exhaustive-deps -- `params` is a new object each render, so every field is listed; models, anchor, georef and mutation views are read from the live store
   const labels = useChQpHeightAnnotations(params.seriesDrawing ?? params.drawing);
   const heightAnnotations = labels.length ? labels : undefined;
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- `params` is a new object each render, so every field is listed; models, anchor, georef and mutation views are read from the live store
   const exporter = useMemo(() => createDrawingExport({ ...params, heightAnnotations },
     { t, dimensionGraphicsAt, warn: message => toast.info(message) }), [
     t, dimensionGraphicsAt, models, anchor, georef, revision, params.drawing, params.sourceDrawing, params.placementDrawing, params.displayOptions, params.sectionPlane,

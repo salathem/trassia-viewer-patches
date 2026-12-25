@@ -1,5 +1,5 @@
 diff --git a/apps/viewer/src/components/viewer/Drawing2DCanvas.tsx b/apps/viewer/src/components/viewer/Drawing2DCanvas.tsx
-index 10a157d6130b23377055e91a6a67b86f33323456..804751c98e9c0ae65ed3c3804d1be912420e4ada 100644
+index 10a157d6130b23377055e91a6a67b86f33323456..c16001cb6ca3703ac74827f95e5afa012eb42b46 100644
 --- a/apps/viewer/src/components/viewer/Drawing2DCanvas.tsx
 +++ b/apps/viewer/src/components/viewer/Drawing2DCanvas.tsx
 @@ -22,6 +22,9 @@ import { drawingViewMapping, type SheetPlacement } from '@/lib/drawing2d-markup/
@@ -12,10 +12,10 @@ index 10a157d6130b23377055e91a6a67b86f33323456..804751c98e9c0ae65ed3c3804d1be912
  import { resolveSheetTransform, sheetBoundsForDrawing } from '@/lib/drawing/sheet-transform';
  import { sheetNorthArrow } from '@/lib/drawing/sheet-north-arrow';
  import { useDrawingElementPropertiesLookup } from '@/hooks/useDrawingElementPropertiesLookup';
-@@ -104,6 +107,14 @@ interface Drawing2DCanvasProps {
-   // white regardless (#5496). Defaults to the light-theme reading so every
-   // existing caller (there is exactly one, `DrawingCanvasView`) that doesn't
-   // pass it yet keeps today's white-paper look.
+@@ -100,6 +103,14 @@ interface Drawing2DCanvasProps {
+   // `unitDisplayOverrides` but left this canvas's own `formatDistance()`
+   // calls on the pre-#2199 no-argument (always-metric) form).
+   unitDisplayOverrides?: Record<string, string>;
 +  // Trassia overlay (not upstream) — Paket P3-NP: die Bemassung zwischen den
 +  // Bruchkanten der Bestandsanalyse. Fertig gerechnete Bildschirmkoordinaten
 +  // kommen NICHT herein — nur die Marken und Masse; die Umrechnung braucht
@@ -24,9 +24,9 @@ index 10a157d6130b23377055e91a6a67b86f33323456..804751c98e9c0ae65ed3c3804d1be912
 +  chNpBemassungen?: readonly import('@/lib/ch/np/np-bemassung').ChNpBemassung[];
 +  chNpKlassenLabel?: (klasse: string) => import('@/lib/ch/np/np-beschriftung').ChNpKlassenLabel;
 +  chNpHerkunft?: (marke: import('@/lib/ch/np/np-station').ChNpMarke) => string | null;
-   paperTheme?: DrawingPaperTheme;
- }
- 
+   // Paper/ink follow the app theme in direct mode; sheet mode's paper stays
+   // white regardless (#5496). Defaults to the light-theme reading so every
+   // existing caller (there is exactly one, `DrawingCanvasView`) that doesn't
 @@ -146,6 +157,11 @@ export function Drawing2DCanvas({
    scanOpacity = 1,
    scanOutline,
@@ -39,7 +39,7 @@ index 10a157d6130b23377055e91a6a67b86f33323456..804751c98e9c0ae65ed3c3804d1be912
    paperTheme = DEFAULT_PAPER_THEME,
  }: Drawing2DCanvasProps): React.ReactElement {
    const referenceImages = useReferenceImagesForDrawing(drawing.config.plane);
-@@ -297,6 +313,62 @@ export function Drawing2DCanvas({
+@@ -297,6 +313,60 @@ export function Drawing2DCanvas({
      }
      drawAnnotationSelection2D(ctx, markupCoords, markupInput);
  
@@ -57,19 +57,17 @@ index 10a157d6130b23377055e91a6a67b86f33323456..804751c98e9c0ae65ed3c3804d1be912
 +    // ausgedockten Fenster haengen (Patch 0038, Fallstricke 1 und 3).
 +    // ═══════════════════════════════════════════════════════════════════════
 +    if (chNpMarken && chNpMarken.length > 0 && chNpKlassenLabel) {
-+      const npScaleX = sectionAxis === 'side' ? -transform.scale : transform.scale;
 +      // Befund M-1: die Kette haengt am PROFIL, nicht am Fensterboden. Dafuer
 +      // braucht das Layout eine Zahl, die nur hier bekannt ist — den
-+      // Bildschirm-y der untersten gezeichneten Kante. Die y-Abbildung ist
-+      // dieselbe, mit der oben die Linien gezeichnet werden (`directScaleY`);
-+      // welche der beiden Grenzen unten LIEGT, haengt an deren Vorzeichen —
-+      // daher das Maximum ueber beide statt einer Fallunterscheidung.
-+      const npScaleY = sectionAxis === 'down' ? transform.scale : -transform.scale;
++      // Bildschirm-y der untersten gezeichneten Kante. Abgebildet wird mit
++      // `markup`, also auch auf dem Blatt wie die Zeichnung selbst; welche der
++      // beiden Grenzen unten LIEGT, haengt am Vorzeichen der Achse — daher das
++      // Maximum ueber beide statt einer Fallunterscheidung.
 +      const npMinY = drawing?.bounds?.min?.y;
 +      const npMaxY = drawing?.bounds?.max?.y;
 +      const npUnterkante = typeof npMinY === 'number' && typeof npMaxY === 'number'
 +        && Number.isFinite(npMinY) && Number.isFinite(npMaxY)
-+        ? Math.max(npMinY * npScaleY + transform.y, npMaxY * npScaleY + transform.y)
++        ? Math.max(markup.toScreen({ x: 0, y: npMinY }).y, markup.toScreen({ x: 0, y: npMaxY }).y)
 +        : null;
 +      const farben: ChNpFarben = {
 +        marke: '#0f766e',
@@ -88,7 +86,7 @@ index 10a157d6130b23377055e91a6a67b86f33323456..804751c98e9c0ae65ed3c3804d1be912
 +          chNpMarken,
 +          chNpBemassungen ?? [],
 +          {
-+            xNachSchirm: (x: number) => x * npScaleX + transform.x,
++            xNachSchirm: (x: number) => markup.toScreen({ x, y: 0 }).x,
 +            hoehe: canvasSize.height,
 +            breite: canvasSize.width,
 +            yUnterkante: npUnterkante,
@@ -102,7 +100,7 @@ index 10a157d6130b23377055e91a6a67b86f33323456..804751c98e9c0ae65ed3c3804d1be912
      markActiveDrawingCanvasRendered(canvas, snapshotSourceDrawing, textAnnotationEditing === null);
    }, [
      referenceImages, drawing, snapshotSourceDrawing, transform, showHiddenLines, canvasSize,
-@@ -308,6 +380,7 @@ export function Drawing2DCanvas({
+@@ -308,6 +378,7 @@ export function Drawing2DCanvas({
      selectedAnnotation, dimensionScene, ifcAnnotationLines, ifcAnnotationTexts,
      ifcAnnotationFills, dxfUnderlays, scanPoints, scanOpacity, scanOutline,
      unitDisplayOverrides, paperTheme,

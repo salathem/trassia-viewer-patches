@@ -12,7 +12,7 @@ index 83520ad3a1522c1ff1b80a3dfbe0d39f6de2ed84..8c140c9fcfd81731577995b208019bfa
              title={t('shellChrome.statusBar.cancelStreamTitle')}
            >
 diff --git a/apps/viewer/src/hooks/ingest/localSourceLoad.ts b/apps/viewer/src/hooks/ingest/localSourceLoad.ts
-index 1ec13b693f433f24e545779734b6a2d53c421d65..4056cc6ceaa9c2003c45bfd8fafa72d51f5df52e 100644
+index 7ce4f1bc22b931d5cb221e5d01d4ed61ab00d54b..743f4de1e8d9a9711aaca297b1e2e2ea2670f803 100644
 --- a/apps/viewer/src/hooks/ingest/localSourceLoad.ts
 +++ b/apps/viewer/src/hooks/ingest/localSourceLoad.ts
 @@ -193,7 +193,7 @@ export async function loadLocalSource(ctx: LocalLoadContext): Promise<void> {

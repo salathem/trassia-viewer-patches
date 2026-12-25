@@ -106,10 +106,6 @@ interface Drawing2DCanvasProps {
   // `unitDisplayOverrides` but left this canvas's own `formatDistance()`
   // calls on the pre-#2199 no-argument (always-metric) form).
   unitDisplayOverrides?: Record<string, string>;
-  // Paper/ink follow the app theme in direct mode; sheet mode's paper stays
-  // white regardless (#5496). Defaults to the light-theme reading so every
-  // existing caller (there is exactly one, `DrawingCanvasView`) that doesn't
-  // pass it yet keeps today's white-paper look.
   // Trassia overlay (not upstream) — Paket P3-NP: die Bemassung zwischen den
   // Bruchkanten der Bestandsanalyse. Fertig gerechnete Bildschirmkoordinaten
   // kommen NICHT herein — nur die Marken und Masse; die Umrechnung braucht
@@ -118,6 +114,10 @@ interface Drawing2DCanvasProps {
   chNpBemassungen?: readonly import('@/lib/ch/np/np-bemassung').ChNpBemassung[];
   chNpKlassenLabel?: (klasse: string) => import('@/lib/ch/np/np-beschriftung').ChNpKlassenLabel;
   chNpHerkunft?: (marke: import('@/lib/ch/np/np-station').ChNpMarke) => string | null;
+  // Paper/ink follow the app theme in direct mode; sheet mode's paper stays
+  // white regardless (#5496). Defaults to the light-theme reading so every
+  // existing caller (there is exactly one, `DrawingCanvasView`) that doesn't
+  // pass it yet keeps today's white-paper look.
   paperTheme?: DrawingPaperTheme;
 }
 
@@ -348,19 +348,17 @@ export function Drawing2DCanvas({
     // ausgedockten Fenster haengen (Patch 0038, Fallstricke 1 und 3).
     // ═══════════════════════════════════════════════════════════════════════
     if (chNpMarken && chNpMarken.length > 0 && chNpKlassenLabel) {
-      const npScaleX = sectionAxis === 'side' ? -transform.scale : transform.scale;
       // Befund M-1: die Kette haengt am PROFIL, nicht am Fensterboden. Dafuer
       // braucht das Layout eine Zahl, die nur hier bekannt ist — den
-      // Bildschirm-y der untersten gezeichneten Kante. Die y-Abbildung ist
-      // dieselbe, mit der oben die Linien gezeichnet werden (`directScaleY`);
-      // welche der beiden Grenzen unten LIEGT, haengt an deren Vorzeichen —
-      // daher das Maximum ueber beide statt einer Fallunterscheidung.
-      const npScaleY = sectionAxis === 'down' ? transform.scale : -transform.scale;
+      // Bildschirm-y der untersten gezeichneten Kante. Abgebildet wird mit
+      // `markup`, also auch auf dem Blatt wie die Zeichnung selbst; welche der
+      // beiden Grenzen unten LIEGT, haengt am Vorzeichen der Achse — daher das
+      // Maximum ueber beide statt einer Fallunterscheidung.
       const npMinY = drawing?.bounds?.min?.y;
       const npMaxY = drawing?.bounds?.max?.y;
       const npUnterkante = typeof npMinY === 'number' && typeof npMaxY === 'number'
         && Number.isFinite(npMinY) && Number.isFinite(npMaxY)
-        ? Math.max(npMinY * npScaleY + transform.y, npMaxY * npScaleY + transform.y)
+        ? Math.max(markup.toScreen({ x: 0, y: npMinY }).y, markup.toScreen({ x: 0, y: npMaxY }).y)
         : null;
       const farben: ChNpFarben = {
         marke: '#0f766e',
@@ -379,7 +377,7 @@ export function Drawing2DCanvas({
           chNpMarken,
           chNpBemassungen ?? [],
           {
-            xNachSchirm: (x: number) => x * npScaleX + transform.x,
+            xNachSchirm: (x: number) => markup.toScreen({ x, y: 0 }).x,
             hoehe: canvasSize.height,
             breite: canvasSize.width,
             yUnterkante: npUnterkante,

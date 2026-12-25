@@ -94,22 +94,21 @@ index 2528f971661053eba0e0f90d046bf9c75ec5de01..be58342f615a5c9c0b13d0740fbae2b4
              const terrainProvider = ionToken ? await Cesium.CesiumTerrainProvider.fromIonAssetId(1)
                : typeof Cesium.createWorldTerrainAsync === 'function' ? await Cesium.createWorldTerrainAsync() : null;
 diff --git a/apps/viewer/src/components/viewer/cesium/addDataSourceLayer.ts b/apps/viewer/src/components/viewer/cesium/addDataSourceLayer.ts
-index d44e10e20c66f3f9839131375fee27e053d6e5f2..841393735a688ef9919943f780b922c1f3843d80 100644
+index d44e10e20c66f3f9839131375fee27e053d6e5f2..7317e349d931ee1a9b1cccac763de2d7b1c3cfb3 100644
 --- a/apps/viewer/src/components/viewer/cesium/addDataSourceLayer.ts
 +++ b/apps/viewer/src/components/viewer/cesium/addDataSourceLayer.ts
-@@ -27,6 +27,11 @@ export function watchOsmFailures(
-  * (the caller surfaces missing OSM buildings so a study cannot mistake
-  * a failed load for an unobstructed site).
-  */
+@@ -3,6 +3,10 @@
+  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
+ 
+ import type { CesiumViewerLifetime } from './cesium-viewer-lifetime';
 +// Trassia (V-WELT-FIX): warum die Basiskarten stillgelegt sind und was an
-+// ihre Stelle getreten ist. Seit Pin 6.5.0 lebt diese Funktion in einer
++// ihre Stelle getreten ist. Seit Pin 6.5.0 lebt `addDataSourceLayer` in einer
 +// eigenen Datei (Upstream-Umbau); der Riegel zieht mit.
 +import { CH_BASISKARTEN_VERFUEGBAR } from '@/lib/ch/kontext/basiskarten';
-+
- export async function addDataSourceLayer(
-   Cesium: typeof import('cesium'),
-   viewer: InstanceType<typeof import('cesium').Viewer>,
-@@ -35,6 +40,12 @@ export async function addDataSourceLayer(
+ 
+ // Register before attaching to the scene so even the first failed tile is
+ // reported. A retired viewer must never invalidate the next study's context.
+@@ -35,6 +39,12 @@ export async function addDataSourceLayer(
    lifetime: CesiumViewerLifetime,
    onOsmFailure: () => void,
  ): Promise<InstanceType<typeof import('cesium').Cesium3DTileset> | null> {

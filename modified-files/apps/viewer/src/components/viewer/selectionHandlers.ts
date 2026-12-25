@@ -89,7 +89,6 @@ export async function handleSelectionClick(ctx: MouseHandlerContext, e: MouseEve
     return;
   }
 
-
   // Section face-pick (#243), a running modeling command (#6232) and an
   // Annotate pin take the click BEFORE the generic select path, so it doesn't
   // also flip the selection.

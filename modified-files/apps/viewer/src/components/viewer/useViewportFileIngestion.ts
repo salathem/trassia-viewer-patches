@@ -176,7 +176,10 @@ export function useViewportFileIngestion(
     const attempt = () => {
       if (!guardWebGpu(attempt, { replay: 'free' })) return;
       const { dxfFiles, modelFiles: allDropped } = splitDxfFiles(droppedFiles);
-      void chDrapeTakeDroppedFiles(droppedFiles).then((forUnderlay) => {
+      void chDrapeTakeDroppedFiles(droppedFiles).catch((error: unknown) => {
+        console.error('[drape] Dropped files could not be read:', error);
+        return dxfFiles; // fall back to the upstream 2D underlay, which reports its own errors
+      }).then((forUnderlay) => {
         const candidates = chDrapeUnderlayCandidates(dxfFiles.filter(f => forUnderlay.includes(f)));
         if (candidates.length > 0) ingestDxfFilesLazily(candidates);
       });

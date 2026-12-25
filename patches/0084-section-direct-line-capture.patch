@@ -1,5 +1,5 @@
 diff --git a/apps/viewer/src/components/viewer/selectionHandlers.ts b/apps/viewer/src/components/viewer/selectionHandlers.ts
-index 434554b1237f3a33a3cd9470f66abb4f84484cc1..b8027c6bc5011f6f3bdd17e6e85259d195554663 100644
+index 434554b1237f3a33a3cd9470f66abb4f84484cc1..8ac6762d99b6c562c12862689ff73bfa3e906e28 100644
 --- a/apps/viewer/src/components/viewer/selectionHandlers.ts
 +++ b/apps/viewer/src/components/viewer/selectionHandlers.ts
 @@ -9,6 +9,7 @@
@@ -10,7 +10,7 @@ index 434554b1237f3a33a3cd9470f66abb4f84484cc1..b8027c6bc5011f6f3bdd17e6e85259d1
  import type { MouseHandlerContext } from './mouseHandlerTypes.js';
  import { openContextMenuAt } from './contextMenuSelection.js';
  import { useViewerStore } from '@/store';
-@@ -78,6 +79,17 @@ export async function handleSelectionClick(ctx: MouseHandlerContext, e: MouseEve
+@@ -78,6 +79,16 @@ export async function handleSelectionClick(ctx: MouseHandlerContext, e: MouseEve
    // A press from before Esc or a mode or tool switch belongs to the gesture that was reset (#8786).
    if (tool === 'measure') return pressOutlivedReset(mouseState) ? undefined : handleMeasureClickAt(ctx, x, y);
  
@@ -23,7 +23,6 @@ index 434554b1237f3a33a3cd9470f66abb4f84484cc1..b8027c6bc5011f6f3bdd17e6e85259d1
 +    }
 +    return;
 +  }
-+
 +
    // Section face-pick (#243), a running modeling command (#6232) and an
    // Annotate pin take the click BEFORE the generic select path, so it doesn't

@@ -139,7 +139,6 @@ export function useMeasure2D({
       ziel.removeEventListener('keydown', handleKeyDown);
       ziel.removeEventListener('keyup', handleKeyUp);
     };
-  
     }
 
     if (!measure2DMode) return;

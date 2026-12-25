@@ -1,0 +1,48 @@
+diff --git a/apps/viewer/src/components/viewer/commandPaletteCommandsTypes.ts b/apps/viewer/src/components/viewer/commandPaletteCommandsTypes.ts
+index 653c4d0418b347c44b7136cb54026571b12430bb..aa519d67b6886b0d70e1dd9bb692e2e02b6abbc2 100644
+--- a/apps/viewer/src/components/viewer/commandPaletteCommandsTypes.ts
++++ b/apps/viewer/src/components/viewer/commandPaletteCommandsTypes.ts
+@@ -18,6 +18,7 @@ import type { ExportRequest } from './useExportRunner';
+ import type { ExtensionExporter } from '@/components/extensions/useExtensionExporters';
+ 
+ export type RightPanel =
++  | 'drape' | 'kubatur' | 'laengsschnitt' // Trassia
+   | 'bcf' | 'validation' | 'lens' | 'clash' | 'compare' | 'cost' | 'extensions' | 'layers'
+   | 'collab' | 'sources' | 'zones' | 'loadReport' | 'appearance' | 'pointclouds' | 'measurements' | 'changes' | 'model' | 'changeSets' | 'semantic' | 'review' | 'assistant' | 'idsStudio' | 'influx' | 'lca' | 'solarAnalysis';
+ 
+diff --git a/apps/viewer/src/components/viewer/surface-commands-panels.ts b/apps/viewer/src/components/viewer/surface-commands-panels.ts
+index 3ae1e813349eb5cc66000b3841f90f5e02df339a..e21186021ace4aada6a7aa254b27c026eb64e6da 100644
+--- a/apps/viewer/src/components/viewer/surface-commands-panels.ts
++++ b/apps/viewer/src/components/viewer/surface-commands-panels.ts
+@@ -8,6 +8,7 @@ import {
+   FileCode2, FileSpreadsheet, FileText, FileWarning, GitBranch, GitCompareArrows,
+   History, Layout, Layers, Link2, ListChecks, MessageSquare, Palette, PencilLine, PencilRuler, Puzzle,
+   Sun, Ruler, Scan, TreeDeciduous, Users, Workflow,
++  ArrowUpDown, ChartSpline, Mountain,
+ } from 'lucide-react';
+ import type { TranslationKey } from '@/i18n';
+ import type { WorkspacePanelId } from '@/lib/panels/registry';
+@@ -152,4 +153,8 @@ export const PANEL_SURFACE_COMMANDS = [
+   rightCommand('panel:collab', 'collab', 'collaboration session share invite live multiplayer presence room realtime sync', Users,
+     true, (state) => state.collabEnabled === true),
+   rightCommand('panel:extensions', 'extensions', 'extension plugin install manage iflx permissions grants revoke audit log repair queue', Puzzle, true),
++  // Trassia panels: German search words, the site vocabulary.
++  rightCommand('panel:drape', 'drape', 'gelände geländeprojektion projektion dxf geojson wfs situation linien drape terrain', Mountain),
++  rightCommand('panel:kubatur', 'kubatur', 'aushub abtrag auftrag erdbau volumen massen massenermittlung kubatur earthworks cut fill', ArrowUpDown),
++  rightCommand('panel:laengsschnitt', 'laengsschnitt', 'längenprofil längsprofil längsschnitt gradiente achse station höhen profile longitudinal', ChartSpline),
+ ] as const satisfies readonly SurfaceCommandDefinition[];
+diff --git a/apps/viewer/src/lib/agent-tools/operations/coverage.ts b/apps/viewer/src/lib/agent-tools/operations/coverage.ts
+index bc17417932bd9372145a9cfa2e73056603c94772..464fa4a56cfd16d9a8a69c4b92a226b39c8d8f75 100644
+--- a/apps/viewer/src/lib/agent-tools/operations/coverage.ts
++++ b/apps/viewer/src/lib/agent-tools/operations/coverage.ts
+@@ -81,7 +81,9 @@ export function viewerOperationCoverage(exportInventory: readonly (typeof native
+   const ownedIds = (owner: string) => operations.filter(row => row.owner === owner).map(row => row.id);
+   const panels = WORKSPACE_PANELS.map(({ id }) => {
+     const audit = panelControlAudits[id], rows = inventory.filter(row => row.owner === id);
+-    const controls = rows.flatMap(row => row.controls);
++    // Trassia: an empty audit marks a panel that offers the agent no operations on purpose.
++    const controls = audit.length ? rows.flatMap(row => row.controls)
++      : [control('Trassia panel', [], 'native-boundary', 'Operated by hand; it offers the agent no operations.')];
+     const implemented = ownedIds(id);
+     const gaps = [...missingControls(controls, registered), ...missingBindings(implemented, new Set(implementedBindings(controls)))];
+     if (!controls.length || audit.some(family => !rows.some(row => row.family === family && row.controls.length))) {

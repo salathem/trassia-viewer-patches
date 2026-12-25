@@ -51,7 +51,7 @@ export function EntityPositionSection({ coordinates, georefPanel }: {
               <span className="min-w-0 truncate font-mono tabular-nums text-foreground">
                 <CoordVal axis="X" value={world.x} />{' '}
                 <CoordVal axis="Y" value={world.y} />{' '}
-                <CoordVal axis="Z" value={world.z} /> · local
+                <CoordVal axis="Z" value={world.z} /> · im Modell
               </span>
             ) : <ChWorldSummary coordinates={coordinates} />
           ) : (

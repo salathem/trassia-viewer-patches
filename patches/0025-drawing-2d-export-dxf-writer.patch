@@ -33,32 +33,32 @@ index dee48d0094d261c84a65b5f0fe24ef35ca9e6e7c..56ec6365a7dd375f14a60b040f8aa723
  // ═══════════════════════════════════════════════════════════════════════════
  // GPU ACCELERATION
 diff --git a/scripts/api-surface.json b/scripts/api-surface.json
-index e74087e215d6a3f5472bc8ec495a7062da421c33..9ac8d36db6f0aae392ebb275e57fbade652de892 100644
+index e74087e215d6a3f5472bc8ec495a7062da421c33..67eb229cc1fb9ec816d33f234bba2507002b91bc 100644
 --- a/scripts/api-surface.json
 +++ b/scripts/api-surface.json
 @@ -5833,12 +5833,17 @@
      "DxfDocument: interface",
      "DxfEntity: type",
      "DxfLayerInfo: interface",
-+    "DxfLinetype",
++    "DxfLinetype: type",
      "DxfPlacement: interface",
-+    "DxfTextHAlign",
-+    "DxfTextVAlign",
++    "DxfTextHAlign: type",
++    "DxfTextVAlign: type",
      "DxfUnderlay: interface",
      "DxfUnderlayFill: interface",
      "DxfUnderlayLayer: interface",
      "DxfUnderlayPath: interface",
      "DxfUnderlayText: interface",
-+    "DxfWriter",
-+    "DxfWriterOptions",
++    "DxfWriter: class",
++    "DxfWriterOptions: interface",
      "EPSILON: const",
      "EdgeData: interface",
      "EdgeExtractor: class",
-@@ -6132,6 +6137,7 @@
+@@ -6131,6 +6136,7 @@
+     "resolveObjectStyle: function",
      "reversePolygon: function",
      "sameMaterialCutKey: function",
++    "sanitizeDxfLayerName: function",
      "sectionGridSymbols: function",
-+    "sanitizeDxfLayerName",
      "signedAxisDepth: function",
      "signedDepth: function",
-     "signedDistanceToPlane: function",

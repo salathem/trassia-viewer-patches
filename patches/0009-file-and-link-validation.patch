@@ -19,7 +19,7 @@ index 973439fdfd469fefc8643f6bc93cfc1d55cc81dc..4ac60558432bbd4b4299a0e612e3997c
            ? <Suspense fallback={null}><MobileSearchInline /></Suspense>
            : <RibbonToolbar onShowShortcuts={shortcutsDialog.toggle} />}
 diff --git a/apps/viewer/src/hooks/ingest/localSourceLoad.ts b/apps/viewer/src/hooks/ingest/localSourceLoad.ts
-index dcf96a180e34c59f517a0d88140c82c26c4a3eae..1ec13b693f433f24e545779734b6a2d53c421d65 100644
+index dcf96a180e34c59f517a0d88140c82c26c4a3eae..7ce4f1bc22b931d5cb221e5d01d4ed61ab00d54b 100644
 --- a/apps/viewer/src/hooks/ingest/localSourceLoad.ts
 +++ b/apps/viewer/src/hooks/ingest/localSourceLoad.ts
 @@ -18,6 +18,9 @@ import type { LoadTrace } from '@ifc-lite/load-trace';
@@ -28,11 +28,11 @@ index dcf96a180e34c59f517a0d88140c82c26c4a3eae..1ec13b693f433f24e545779734b6a2d5
  import { type ViewerState, useViewerStore } from '@/store';
 +import { toast } from '../../components/ui/toast.js';
 +import { chIncompleteStepMessage } from '../../lib/ch/ch-file-validation.js';
-+import { chClearLoadNotice, chSetLoadNotice } from '../../lib/ch/ch-load-notice.js';
++import { chRetireLoadNotice, chSetLoadNotice } from '../../lib/ch/ch-load-notice.js';
  import { modelAppearanceAssets } from '../../lib/appearance/model-assets.js';
  import { posthog } from '../../lib/analytics.js';
  import { importOptionalChunk } from '../../lib/chunk-version-skew.js';
-@@ -280,6 +283,19 @@ export async function loadLocalSource(ctx: LocalLoadContext): Promise<void> {
+@@ -280,6 +283,21 @@ export async function loadLocalSource(ctx: LocalLoadContext): Promise<void> {
    if (target.kind === 'primary' && !options?.ifcxOverlays) updateModel(modelId, { sourceFingerprint: identity.modelSourceIdentity });
    b.format = pointCloudFormat ?? (streamingFileOoc ? 'ifc' : detectFormat(buffer instanceof ArrayBuffer ? buffer : headBuf));
  
@@ -46,7 +46,9 @@ index dcf96a180e34c59f517a0d88140c82c26c4a3eae..1ec13b693f433f24e545779734b6a2d5
 +    chSetLoadNotice({ fileName: file.name, message: incomplete });
 +    toast.error(incomplete);
 +  } else if (b.format !== 'unknown') {
-+    chClearLoadNotice();
++    // A sound file added beside a truncated one must not retire its warning.
++    chRetireLoadNotice(target.kind === 'primary' ? []
++      : [...useViewerStore.getState().models].filter(([id]) => id !== modelId).map(([, model]) => model.sourceFile?.name ?? model.name));
 +  }
 +
    if (!serverUploadsEnabled() && b.format === 'ifc' && !await localAdmission.admit(b.loadedBufferByteLength)) return;

@@ -230,7 +230,6 @@ export function useAnnotation2D({
       ziel.removeEventListener('keydown', handleKeyDown);
       ziel.removeEventListener('keyup', handleKeyUp);
     };
-  
     }
 
     const removeShift = registerKeyboardCommand('drawing2d.orthogonal', () => {

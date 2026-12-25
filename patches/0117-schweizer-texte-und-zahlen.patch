@@ -1,0 +1,272 @@
+diff --git a/apps/viewer/src/components/viewer/MobileToolbar.tsx b/apps/viewer/src/components/viewer/MobileToolbar.tsx
+index 7951541db86fc510ba3879fcc6d784654ed171b6..4f258d41fafcc1a704b8ee54e755350b313dc6c9 100644
+--- a/apps/viewer/src/components/viewer/MobileToolbar.tsx
++++ b/apps/viewer/src/components/viewer/MobileToolbar.tsx
+@@ -41,6 +41,7 @@ import { runSurfaceCommand, trackCommandExecution } from './surface-command-run'
+ import { isSurfaceCommandAvailable } from './surface-command-features';
+ import { ActivityTrayDialog } from './activity/ActivityTray';
+ import type { MobileCommandPlacement } from '@/lib/layout/form-factor';
++import { chPhaseText } from '@/lib/ch/ladephase';
+ 
+ /** A phone target (#8802): the 36px face stays, and an invisible 4px
+  * extension on every side makes the hit area 44x44. The 4px margins keep
+@@ -216,7 +217,7 @@ export function MobileToolbar({ placement = 'bottom-bar', style }: {
+         <progress
+           data-mobile-load-progress
+           aria-label={t('viewportLighting.mobileToolbar.loadingLabel')}
+-          aria-valuetext={activeProgress.indeterminate ? activeProgress.phase : `${activeProgress.phase} · ${percentLabel}`}
++          aria-valuetext={activeProgress.indeterminate ? chPhaseText(activeProgress.phase) : `${chPhaseText(activeProgress.phase)} · ${percentLabel}`}
+           max={100}
+           value={activeProgress.indeterminate ? undefined : loadPercent}
+           className={cn(
+diff --git a/apps/viewer/src/components/viewer/PropertyEditor.tsx b/apps/viewer/src/components/viewer/PropertyEditor.tsx
+index 78e0668f9a8a82215e723c895dcb5a3e44242cd7..c227a975eb8c5a06f1623f41d70c1c37fe55d948 100644
+--- a/apps/viewer/src/components/viewer/PropertyEditor.tsx
++++ b/apps/viewer/src/components/viewer/PropertyEditor.tsx
+@@ -85,7 +85,7 @@ export function PropertyEditor({
+   editScope,
+   onClose,
+ }: PropertyEditorProps) {
+-  const { t } = useTranslation();
++  const { t, locale } = useTranslation();
+   const setProperty = useViewerStore((s) => s.setProperty);
+   const deleteProperty = useViewerStore((s) => s.deleteProperty);
+   const bumpMutationVersion = useViewerStore((s) => s.bumpMutationVersion);
+@@ -178,7 +178,7 @@ export function PropertyEditor({
+ 
+   const attachment = psetName === 'IfcLite_StoreyAttachment'
+     ? storeyAttachmentDisplay(useViewerStore.getState(), modelId, entityId, currentValue, t, propName) : null;
+-  const displayValue = attachment?.text ?? formatDisplayValue(currentValue, t);
++  const displayValue = attachment?.text ?? formatDisplayValue(currentValue, t, locale);
+ 
+   // Non-editing view: value with pen icon on right (always visible)
+   if (!isEditing) {
+diff --git a/apps/viewer/src/components/viewer/StatusBar.tsx b/apps/viewer/src/components/viewer/StatusBar.tsx
+index 8c140c9fcfd81731577995b208019bfacfc0c03e..3a0c64a3d7f07d729c1a6acdf40b6f140f615b41 100644
+--- a/apps/viewer/src/components/viewer/StatusBar.tsx
++++ b/apps/viewer/src/components/viewer/StatusBar.tsx
+@@ -47,6 +47,7 @@ interface CountedModel {
+ // Kopfzeile ueber dem Bild.
+ import { ChProjektFuss } from './ChProjektFuss';
+ import { chZahlExakt } from '@/lib/ch/gesamt-statistik';
++import { chPhaseText } from '@/lib/ch/ladephase';
+ import { chVollmodus } from '@/lib/ch/modus';
+ 
+ export function StatusBar() {
+@@ -237,7 +238,7 @@ export function StatusBar() {
+         {/* A load error shows once, in the viewport's load-error card
+             (#5851) — not here too. */}
+         {loading ? (
+-          <span className="text-primary">{progress?.phase || t('shellChrome.statusBar.loadingFallback')}</span>
++          <span className="text-primary">{chPhaseText(progress?.phase ?? '') || t('shellChrome.statusBar.loadingFallback')}</span>
+         ) : (
+           <span>{t('shellChrome.statusBar.ready')}</span>
+         )}
+diff --git a/apps/viewer/src/components/viewer/properties/EntityPositionSection.tsx b/apps/viewer/src/components/viewer/properties/EntityPositionSection.tsx
+index e67a8a9f720e270317dcecf67a6b1273b639f1d0..372ab0d5054717a15bc6f14003fa0ea2a3ef79f5 100644
+--- a/apps/viewer/src/components/viewer/properties/EntityPositionSection.tsx
++++ b/apps/viewer/src/components/viewer/properties/EntityPositionSection.tsx
+@@ -51,7 +51,7 @@ export function EntityPositionSection({ coordinates, georefPanel }: {
+               <span className="min-w-0 truncate font-mono tabular-nums text-foreground">
+                 <CoordVal axis="X" value={world.x} />{' '}
+                 <CoordVal axis="Y" value={world.y} />{' '}
+-                <CoordVal axis="Z" value={world.z} /> · local
++                <CoordVal axis="Z" value={world.z} /> · im Modell
+               </span>
+             ) : <ChWorldSummary coordinates={coordinates} />
+           ) : (
+diff --git a/apps/viewer/src/components/viewer/properties/LocationMap.tsx b/apps/viewer/src/components/viewer/properties/LocationMap.tsx
+index 1ca0fec77deb972daf19f1093af29977dbffe456..72d8891cfad472bd7e1a23caf02504b2f03d1b09 100644
+--- a/apps/viewer/src/components/viewer/properties/LocationMap.tsx
++++ b/apps/viewer/src/components/viewer/properties/LocationMap.tsx
+@@ -165,9 +165,9 @@ export function LocationMap({
+   return (
+     <div className="border-t border-border">
+       {/* Header with search */}
+-      <div className="flex items-center gap-2 px-3 py-1.5">
++      <div className="flex flex-wrap items-center gap-x-2 px-3 py-1.5">
+         <MapIcon className="h-3 w-3 text-muted-foreground shrink-0" />
+-        <span className="text-xs font-semibold text-foreground flex-1">
++        <span className="text-xs font-semibold text-foreground flex-auto shrink-0">
+           {t('properties.locationMap.heading')}
+         </span>
+         {latLon && !editing.searchOpen && (
+diff --git a/apps/viewer/src/components/viewer/properties/inspector-ui.tsx b/apps/viewer/src/components/viewer/properties/inspector-ui.tsx
+index df1229f9e5fb762e6858884cd0e2064cd034abf6..23da5af28d2af8200090a062d4f2fbe47abbb3c5 100644
+--- a/apps/viewer/src/components/viewer/properties/inspector-ui.tsx
++++ b/apps/viewer/src/components/viewer/properties/inspector-ui.tsx
+@@ -42,11 +42,11 @@ export function isNumericDisplay(value: string): boolean {
+   return NUMERIC_VALUE.test(value.trim());
+ }
+ 
+-/** Trassia: rows of numbers ("38.370", "14.00 x 14.11 x 17.88") keep each number whole; in a narrow panel the label gives way. */
++/** Trassia: rows of numbers ("38'370", "14.00 x 14.11 x 17.88") keep each number whole; in a narrow panel the label gives way. */
+ const NUMBER_ROW: CSSProperties = {
+   gridTemplateColumns: 'minmax(0, max(var(--inspector-key-min), calc((100% - 2.5rem) * 0.4))) minmax(min-content, 3fr) auto',
+ };
+-const isNumberRow = (value: string) => value !== '' && (isNumericDisplay(value) || /^[-\d.,\sx]+$/.test(value));
++const isNumberRow = (value: string) => value !== '' && (isNumericDisplay(value) || /^[-\d.,'’\sx×]+$/.test(value));
+ 
+ export function InspectorSectionTrigger({ title, count, icon, trailing, className, accessibleStatus, tooltip }: {
+   title: ReactNode;
+diff --git a/apps/viewer/src/components/viewer/property-editor-values.ts b/apps/viewer/src/components/viewer/property-editor-values.ts
+index 82a1530f6eacffc0e208ea1b438e7021d65ecf32..ac57fbda607ffbad2af8e022ed1f01c5c2756e81 100644
+--- a/apps/viewer/src/components/viewer/property-editor-values.ts
++++ b/apps/viewer/src/components/viewer/property-editor-values.ts
+@@ -10,6 +10,7 @@
+ import { PropertyValueType } from '@ifc-lite/data';
+ import type { PropertyValue } from '@ifc-lite/mutations';
+ import type { TranslationKey } from '@/i18n';
++import { formatLocaleNumber, plainNumberText } from '@/i18n/intlFormat';
+ 
+ /**
+  * Extract the raw value from typed IFC values.
+@@ -39,13 +40,14 @@ export function formatValue(value: unknown): string {
+   return String(raw);
+ }
+ 
+-export function formatDisplayValue(value: unknown, t: (key: TranslationKey) => string): string {
++export function formatDisplayValue(value: unknown, t: (key: TranslationKey) => string, locale?: string): string {
+   const raw = extractRawValue(value);
+   if (raw === null || raw === undefined) return '\u2014';
+   if (typeof raw === 'boolean') {
+     return raw ? t('propertyEditor.inline.true') : t('propertyEditor.inline.false');
+   }
+   if (typeof raw === 'number') {
++    if (locale) return formatLocaleNumber(locale, raw, { maximumFractionDigits: 6 });
+     return Number.isInteger(raw)
+       ? raw.toLocaleString()
+       : raw.toLocaleString(undefined, { maximumFractionDigits: 6 });
+@@ -116,9 +118,15 @@ export const PARSE_INVALID = Symbol('property-editor-parse-invalid');
+ export function parseValue(value: string, type: PropertyValueType): PropertyValue | typeof PARSE_INVALID {
+   switch (type) {
+     case PropertyValueType.Real:
+-      return value === '' ? null : (Number.isNaN(parseFloat(value)) ? PARSE_INVALID : parseFloat(value));
+-    case PropertyValueType.Integer:
+-      return value === '' ? null : (Number.isNaN(parseInt(value, 10)) ? PARSE_INVALID : parseInt(value, 10));
++    case PropertyValueType.Integer: {
++      if (value === '') return null;
++      // Trassia: parseFloat stored "1'234" and "1,5" silently as 1.
++      const text = plainNumberText(value);
++      if (!/^[-+]?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?$/i.test(text)) return PARSE_INVALID;
++      const number = Number(text);
++      if (!Number.isFinite(number)) return PARSE_INVALID;
++      return type === PropertyValueType.Integer ? Math.trunc(number) + 0 : number;
++    }
+     case PropertyValueType.Boolean:
+     case PropertyValueType.Logical:
+       if (value === '') return null;
+diff --git a/apps/viewer/src/components/viewer/ribbon/RibbonToolbar.tsx b/apps/viewer/src/components/viewer/ribbon/RibbonToolbar.tsx
+index ce06c8db0451d97f5466eac3539738746324876f..c37920f31e5857a455bc166edb85b651ffc43823 100644
+--- a/apps/viewer/src/components/viewer/ribbon/RibbonToolbar.tsx
++++ b/apps/viewer/src/components/viewer/ribbon/RibbonToolbar.tsx
+@@ -38,6 +38,7 @@ import { HomeTab } from './tabs/HomeTab';
+ import { RibbonBand } from './RibbonBand';
+ import { RibbonSwitchNotice } from './RibbonSwitchNotice';
+ import { useRibbonContextualTab } from './useRibbonContextualTab';
++import { chPhaseText } from '@/lib/ch/ladephase';
+ import { chRibbonZeigt, chVollmodus } from '@/lib/ch/modus';
+ import { RibbonCommandSmallButton } from './command-button';
+ import { CommandPaletteIcon, EditElement, Settings } from '@/icons';
+@@ -134,8 +135,8 @@ export function RibbonToolbar({ onShowShortcuts }: RibbonToolbarProps = {} as Ri
+         {loading && activeProgress && (
+           <div className="ml-3 flex min-w-0 items-center gap-2">
+             <span className="max-w-56 truncate text-xs text-muted-foreground">
+-              {activeProgress.phase}
+-              {geometryProgress && metadataProgress ? ` | ${metadataProgress.phase}` : ''}
++              {chPhaseText(activeProgress.phase)}
++              {geometryProgress && metadataProgress ? ` | ${chPhaseText(metadataProgress.phase)}` : ''}
+             </span>
+             {activeProgress.indeterminate ? (
+               <Spinner size="sm" className="text-muted-foreground" />
+diff --git a/apps/viewer/src/i18n/intlFormat.ts b/apps/viewer/src/i18n/intlFormat.ts
+index 243850301a8025c48732853bc7d20ec36e335d6f..4f54c7c0e106d0211b03bba37c80b450ff340335 100644
+--- a/apps/viewer/src/i18n/intlFormat.ts
++++ b/apps/viewer/src/i18n/intlFormat.ts
+@@ -12,8 +12,28 @@ function supportedLocale(locale: string): string {
+   }
+ }
+ 
++/** Trassia: number format per catalogue language, e.g. texts `de` with numbers `de-CH`. Without an entry the language itself applies. */
++const numberLocales = new Map<string, string>();
++
++export function setNumberLocale(locale: string, numberLocale: string): void {
++  numberLocales.set(locale, numberLocale);
++}
++
++/**
++ * Trassia: typed number as `Number()` reads it. Grouping by `'`, `’` or spaces is
++ * dropped and one comma is a decimal point ("47,28"). "1,234" could be either and
++ * keeps its comma, so callers refuse it instead of storing a guess.
++ */
++export function plainNumberText(input: string): string {
++  const text = input.replace(/['\u2019\s]/g, '');
++  if (!/^[^.,]*,[^.,]*$/.test(text) || /^[-+]?[1-9]\d{0,2},\d{3}$/.test(text)) return text;
++  return text.replace(',', '.');
++}
++
+ export function formatLocaleNumber(locale: string, value: number, options?: Intl.NumberFormatOptions): string {
+-  return new Intl.NumberFormat(supportedLocale(locale), options).format(value);
++  const mapped = numberLocales.get(locale);
++  const text = new Intl.NumberFormat(supportedLocale(mapped ?? locale), options).format(value);
++  return mapped ? text.replaceAll('\u2019', "'") : text;
+ }
+ 
+ export function localeCount(locale: string, count: number): { count: number; countDisplay: string } {
+@@ -22,7 +42,8 @@ export function localeCount(locale: string, count: number): { count: number; cou
+ 
+ /** Parse a number written with the active locale's digits and separators. */
+ export function parseLocaleNumber(locale: string, input: string): number | null {
+-  const canonicalLocale = supportedLocale(locale);
++  const mapped = numberLocales.get(locale);
++  const canonicalLocale = supportedLocale(mapped ?? locale);
+   const formatter = new Intl.NumberFormat(canonicalLocale, { useGrouping: true });
+   const parts = formatter.formatToParts(-12345.6);
+   const group = parts.find((part) => part.type === 'group')?.value;
+@@ -33,6 +54,7 @@ export function parseLocaleNumber(locale: string, input: string): number | null
+     Array.from({ length: 10 }, (_, digit) => [digitFormatter.format(digit), String(digit)]),
+   );
+   let normalized = input.trim().replace(/[\u200e\u200f\u061c]/g, '');
++  if (mapped) normalized = plainNumberText(normalized);
+   for (const [localized, ascii] of digits) normalized = normalized.replaceAll(localized, ascii);
+   if (group) normalized = normalized.replaceAll(group, '');
+   normalized = normalized.replaceAll(decimal, '.').replaceAll(minus, '-');
+@@ -51,7 +73,7 @@ export function formatLocaleList(locale: string, values: readonly string[]): str
+  * separated by `; ` so `1,5; 0` is never read as three numbers.
+  */
+ export function formatLocaleValueList(locale: string, values: readonly string[]): string {
+-  const decimal = new Intl.NumberFormat(supportedLocale(locale)).formatToParts(1.5).find((part) => part.type === 'decimal')?.value;
++  const decimal = new Intl.NumberFormat(supportedLocale(numberLocales.get(locale) ?? locale)).formatToParts(1.5).find((part) => part.type === 'decimal')?.value;
+   return values.join(decimal === ',' ? '; ' : ', ');
+ }
+ 
+diff --git a/apps/viewer/src/i18n/locales.boot.ts b/apps/viewer/src/i18n/locales.boot.ts
+index 5e21f74becb7b97cab7b736f3f8c2fd196b94118..d1f75bd67557fecff66f0746259eb1765e2127fa 100644
+--- a/apps/viewer/src/i18n/locales.boot.ts
++++ b/apps/viewer/src/i18n/locales.boot.ts
+@@ -11,6 +11,7 @@
+  */
+ import { activateStartupLocale, createLocaleActivator, createLocaleChoice, installLocaleChoice, type CatalogueLoader, type LocaleEnvironment } from './locale-activation';
+ import type { Locale } from './registry';
++import { setNumberLocale } from './intlFormat';
+ 
+ const modules = import.meta.glob<unknown>(['./locales/*.ts', '!./locales/*.test.ts'], { import: 'default' });
+ 
+@@ -20,6 +21,17 @@ for (const [path, load] of Object.entries(modules)) {
+   loaders[tag] = load;
+ }
+ 
++// Trassia: Schweizer Texte und Zahlen; im Vollmodus (?voll=1) bleibt das Original.
++const loadGerman = loaders.de;
++if (loadGerman) {
++  loaders.de = async () => {
++    const [katalog, { chKatalogDe, chTexteDeAktiv }] = await Promise.all([loadGerman(), import('@/lib/ch/texte-de')]);
++    if (!chTexteDeAktiv()) return katalog;
++    setNumberLocale('de', 'de-CH');
++    return chKatalogDe(katalog);
++  };
++}
++
+ function localStorageOrNull(): Storage | null {
+   try {
+     return window.localStorage;

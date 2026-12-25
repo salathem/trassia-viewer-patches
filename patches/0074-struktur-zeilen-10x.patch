@@ -143,3 +143,16 @@ index befab923ea11b57c8bfce24cc83c500587b392bc..c4da80316474c7ca0fb29482934f3962
                >
                  <X className="h-3.5 w-3.5" />
                </Button>
+diff --git a/apps/viewer/src/components/viewer/hierarchy/hierarchy-tokens.test.tsx b/apps/viewer/src/components/viewer/hierarchy/hierarchy-tokens.test.tsx
+index b783eff0c09a51a0177106bf9ec6a32eb79fc140..4d6d0337dbb9ed47e153a058a2403ad2fa195baa 100644
+--- a/apps/viewer/src/components/viewer/hierarchy/hierarchy-tokens.test.tsx
++++ b/apps/viewer/src/components/viewer/hierarchy/hierarchy-tokens.test.tsx
+@@ -307,7 +307,7 @@ test('HierarchyNode and ModelHeaderRow preserve 24px spacing tokens and icon siz
+   const hideModelButton = headerButtons.find((b) => (b.getAttribute('aria-label') ?? '').includes('Hide'));
+   assert.ok(hideModelButton, 'Expected Hide model Button');
+   const hideClasses = hideModelButton.className.trim().split(/\s+/);
+-  assert.ok(hideClasses.includes('p-1.25'));
++  assert.ok(hideClasses.includes('h-6') && hideClasses.includes('w-6')); // Trassia: fixed 24 px target instead of padding
+   assert.ok(hideClasses.includes('text-muted-foreground'));
+   assert.ok(hideClasses.includes('hover:text-foreground'));
+   assert.ok(hideClasses.includes('[&_svg]:size-3.5'));

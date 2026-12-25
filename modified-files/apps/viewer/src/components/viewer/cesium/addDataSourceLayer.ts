@@ -3,6 +3,10 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
 import type { CesiumViewerLifetime } from './cesium-viewer-lifetime';
+// Trassia (V-WELT-FIX): warum die Basiskarten stillgelegt sind und was an
+// ihre Stelle getreten ist. Seit Pin 6.5.0 lebt `addDataSourceLayer` in einer
+// eigenen Datei (Upstream-Umbau); der Riegel zieht mit.
+import { CH_BASISKARTEN_VERFUEGBAR } from '@/lib/ch/kontext/basiskarten';
 
 // Register before attaching to the scene so even the first failed tile is
 // reported. A retired viewer must never invalidate the next study's context.
@@ -27,11 +31,6 @@ export function watchOsmFailures(
  * (the caller surfaces missing OSM buildings so a study cannot mistake
  * a failed load for an unobstructed site).
  */
-// Trassia (V-WELT-FIX): warum die Basiskarten stillgelegt sind und was an
-// ihre Stelle getreten ist. Seit Pin 6.5.0 lebt diese Funktion in einer
-// eigenen Datei (Upstream-Umbau); der Riegel zieht mit.
-import { CH_BASISKARTEN_VERFUEGBAR } from '@/lib/ch/kontext/basiskarten';
-
 export async function addDataSourceLayer(
   Cesium: typeof import('cesium'),
   viewer: InstanceType<typeof import('cesium').Viewer>,

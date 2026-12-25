@@ -109,28 +109,28 @@ index 3b8587a9271978b6707dcfbfcac3912b23379628..38e0dc17e99cbec00a0cd7be9d209384
    modelId?: string;
    loadedAt?: number;
 diff --git a/apps/viewer/src/hooks/useIfcFederation.ts b/apps/viewer/src/hooks/useIfcFederation.ts
-index 612daaae73fbc0b599957a938b99ed24ac01112d..6e1309e18ef6d71273faca847a9dda6a8fa91091 100644
+index 612daaae73fbc0b599957a938b99ed24ac01112d..a64d1e751d65e5b17fbf9ae7d351ede4558f4ecc 100644
 --- a/apps/viewer/src/hooks/useIfcFederation.ts
 +++ b/apps/viewer/src/hooks/useIfcFederation.ts
 @@ -115,17 +115,18 @@ export function useIfcFederation(
      // A primary that starts while this add waits replaces the scene it was
      // asked for: the add leaves the queue and touches nothing (L6).
      const supersession = watchLoadSupersession('primary');
-+      const signal = options?.cancellation ? AbortSignal.any([supersession.signal, options.cancellation.signal]) : supersession.signal;
++    const signal = options?.cancellation ? AbortSignal.any([supersession.signal, options.cancellation.signal]) : supersession.signal;
      let gateSlot: number;
      try {
 -      gateSlot = await acquireFederationLoadSlot(fileSizeForGateMB, supersession.signal);
-+        gateSlot = await acquireFederationLoadSlot(fileSizeForGateMB, signal);
++      gateSlot = await acquireFederationLoadSlot(fileSizeForGateMB, signal);
      } catch (error) {
 -      if (supersession.signal.aborted) return null;
-+        if (signal.aborted) return null;
++      if (signal.aborted) return null;
        throw error;
      } finally {
        supersession.stop(); // from here this add's own load is what a primary supersedes
      }
      // Admitted, but a primary may have started before this add resumed.
 -    if (supersession.signal.aborted) {
-+      if (signal.aborted) {
++    if (signal.aborted) {
        releaseFederationLoadSlot(gateSlot);
        return null;
      }

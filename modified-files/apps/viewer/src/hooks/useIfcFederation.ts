@@ -115,18 +115,18 @@ export function useIfcFederation(
     // A primary that starts while this add waits replaces the scene it was
     // asked for: the add leaves the queue and touches nothing (L6).
     const supersession = watchLoadSupersession('primary');
-      const signal = options?.cancellation ? AbortSignal.any([supersession.signal, options.cancellation.signal]) : supersession.signal;
+    const signal = options?.cancellation ? AbortSignal.any([supersession.signal, options.cancellation.signal]) : supersession.signal;
     let gateSlot: number;
     try {
-        gateSlot = await acquireFederationLoadSlot(fileSizeForGateMB, signal);
+      gateSlot = await acquireFederationLoadSlot(fileSizeForGateMB, signal);
     } catch (error) {
-        if (signal.aborted) return null;
+      if (signal.aborted) return null;
       throw error;
     } finally {
       supersession.stop(); // from here this add's own load is what a primary supersedes
     }
     // Admitted, but a primary may have started before this add resumed.
-      if (signal.aborted) {
+    if (signal.aborted) {
       releaseFederationLoadSlot(gateSlot);
       return null;
     }

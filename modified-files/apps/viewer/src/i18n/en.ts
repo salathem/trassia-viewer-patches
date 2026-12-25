@@ -82,6 +82,7 @@ export const en = {
   'trassia.panel.laengsschnitt': 'Längsprofil',
   'trassia.panel.kubatur': 'Auftrag / Abtrag (Kubatur)',
   'trassia.panel.drape': 'Drape auf Gelände (DXF, GeoJSON, WFS)',
+  'trassia.visibility.toggleSelection': 'Toggle visibility of the selected rows or elements',
   ...solarReviewEn,
   ...productEditorEn,
   ...pack01En,

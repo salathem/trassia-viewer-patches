@@ -68,7 +68,7 @@ index 67f5e67d95a17f6d60781d30f34d61f3732f86d5..18813359c858b46e1a9774b8e81618a3
  }
  export function SolarStudyHost(props: ComponentProps<typeof SolarActive>) {
 diff --git a/apps/viewer/src/components/viewer/useViewportFileIngestion.ts b/apps/viewer/src/components/viewer/useViewportFileIngestion.ts
-index 1c284bf3c2b0501df48009da1da46df9718eddf0..b3230194e204cec46ed1da1b527e0037098fab19 100644
+index 1c284bf3c2b0501df48009da1da46df9718eddf0..e84523e94844eff068eb1c140301f3ec7be33ce6 100644
 --- a/apps/viewer/src/components/viewer/useViewportFileIngestion.ts
 +++ b/apps/viewer/src/components/viewer/useViewportFileIngestion.ts
 @@ -30,6 +30,7 @@ import { enqueueSourceLoad } from '@/lib/sources/loadQueue';
@@ -79,12 +79,15 @@ index 1c284bf3c2b0501df48009da1da46df9718eddf0..b3230194e204cec46ed1da1b527e0037
  import { useWindowFileDrop } from './useWindowFileDrop';
  import { reloadActiveModelInPlace } from './reloadActiveModel';
  
-@@ -175,7 +176,10 @@ export function useViewportFileIngestion(
+@@ -175,7 +176,13 @@ export function useViewportFileIngestion(
      const attempt = () => {
        if (!guardWebGpu(attempt, { replay: 'free' })) return;
        const { dxfFiles, modelFiles: allDropped } = splitDxfFiles(droppedFiles);
 -      if (dxfFiles.length > 0) ingestDxfFilesLazily(dxfFiles);
-+      void chDrapeTakeDroppedFiles(droppedFiles).then((forUnderlay) => {
++      void chDrapeTakeDroppedFiles(droppedFiles).catch((error: unknown) => {
++        console.error('[drape] Dropped files could not be read:', error);
++        return dxfFiles; // fall back to the upstream 2D underlay, which reports its own errors
++      }).then((forUnderlay) => {
 +        const candidates = chDrapeUnderlayCandidates(dxfFiles.filter(f => forUnderlay.includes(f)));
 +        if (candidates.length > 0) ingestDxfFilesLazily(candidates);
 +      });

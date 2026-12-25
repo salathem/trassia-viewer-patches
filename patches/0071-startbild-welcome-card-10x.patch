@@ -1,3 +1,15 @@
+diff --git a/apps/viewer/src/components/promo/year-one-film/YearOneFilm.test.tsx b/apps/viewer/src/components/promo/year-one-film/YearOneFilm.test.tsx
+index 9805085bea92ecab5cb62d0a5a7daa6bbac00148..aa0ab0107f4ce5fa3f8a6f786e66815d27089eba 100644
+--- a/apps/viewer/src/components/promo/year-one-film/YearOneFilm.test.tsx
++++ b/apps/viewer/src/components/promo/year-one-film/YearOneFilm.test.tsx
+@@ -3,6 +3,7 @@
+  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
+ 
+ import '@/test/setup-dom.js';
++import '@/lib/ch/test-vollmodus'; // Trassia: prueft den unveraenderten Upstream (?voll=1)
+ import { afterEach, beforeEach, it, mock } from 'node:test';
+ import assert from 'node:assert/strict';
+ import { act } from 'react';
 diff --git a/apps/viewer/src/components/viewer/ViewportWelcomeCard.tsx b/apps/viewer/src/components/viewer/ViewportWelcomeCard.tsx
 index 94a618b799a2eab018923d60f517866f51c46c19..b0b2fc8c0ef15904889d991cefd264a8d25ef16d 100644
 --- a/apps/viewer/src/components/viewer/ViewportWelcomeCard.tsx
@@ -43,6 +55,18 @@ index c37c4bfb21d3e8af1ab8acbf6263780b1f6e9dbf..45e404619ec91d667e4016dcb641c479
    return (
      <div className="mt-12 flex w-full flex-wrap items-center justify-between gap-x-6 gap-y-2 text-xs text-muted-foreground">
        {links || tour ? <p data-welcome-learn-line="" className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
+diff --git a/apps/viewer/src/components/viewer/welcome-anonymized-tokens.test.tsx b/apps/viewer/src/components/viewer/welcome-anonymized-tokens.test.tsx
+index 16009f63bfb38c2bfe29a7c0d02645a491c25672..519813aa3c8f3275729fe06d2c9c784f30a986dd 100644
+--- a/apps/viewer/src/components/viewer/welcome-anonymized-tokens.test.tsx
++++ b/apps/viewer/src/components/viewer/welcome-anonymized-tokens.test.tsx
+@@ -3,6 +3,7 @@
+  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
+ 
+ import '@/test/setup-dom.js';
++import '@/lib/ch/test-vollmodus'; // Trassia: prueft den unveraenderten Upstream (?voll=1)
+ import { afterEach, test } from 'node:test';
+ import assert from 'node:assert/strict';
+ import { act, useState } from 'react';
 diff --git a/apps/viewer/src/components/viewer/welcome/ViewportWelcome.actions.test.tsx b/apps/viewer/src/components/viewer/welcome/ViewportWelcome.actions.test.tsx
 index a9fb00cbd73f04ba3f6680f370fecf6181506e4e..f1c565cf538c449413ec70774a0894a79b7cec37 100644
 --- a/apps/viewer/src/components/viewer/welcome/ViewportWelcome.actions.test.tsx

@@ -38,6 +38,7 @@ import { HomeTab } from './tabs/HomeTab';
 import { RibbonBand } from './RibbonBand';
 import { RibbonSwitchNotice } from './RibbonSwitchNotice';
 import { useRibbonContextualTab } from './useRibbonContextualTab';
+import { chPhaseText } from '@/lib/ch/ladephase';
 import { chRibbonZeigt, chVollmodus } from '@/lib/ch/modus';
 import { RibbonCommandSmallButton } from './command-button';
 import { CommandPaletteIcon, EditElement, Settings } from '@/icons';
@@ -134,8 +135,8 @@ export function RibbonToolbar({ onShowShortcuts }: RibbonToolbarProps = {} as Ri
         {loading && activeProgress && (
           <div className="ml-3 flex min-w-0 items-center gap-2">
             <span className="max-w-56 truncate text-xs text-muted-foreground">
-              {activeProgress.phase}
-              {geometryProgress && metadataProgress ? ` | ${metadataProgress.phase}` : ''}
+              {chPhaseText(activeProgress.phase)}
+              {geometryProgress && metadataProgress ? ` | ${chPhaseText(metadataProgress.phase)}` : ''}
             </span>
             {activeProgress.indeterminate ? (
               <Spinner size="sm" className="text-muted-foreground" />

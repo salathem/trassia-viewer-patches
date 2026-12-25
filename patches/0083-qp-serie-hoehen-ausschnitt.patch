@@ -209,7 +209,7 @@ index f26f320f701956ab1fcd55e73442bd7b4966c206..5982efcc6778dc33ef8d11c5cc3d9527
    };
  }
 diff --git a/apps/viewer/src/hooks/useDrawingExport.ts b/apps/viewer/src/hooks/useDrawingExport.ts
-index 184fb83e1afe40403e0d247c780fe29a8de6cf33..4360654cd7b3f704899f0f9cad499f272800a4e6 100644
+index 184fb83e1afe40403e0d247c780fe29a8de6cf33..208155c1e9098696a97bce2df645a864f706143e 100644
 --- a/apps/viewer/src/hooks/useDrawingExport.ts
 +++ b/apps/viewer/src/hooks/useDrawingExport.ts
 @@ -2,7 +2,9 @@
@@ -333,13 +333,14 @@ index 184fb83e1afe40403e0d247c780fe29a8de6cf33..4360654cd7b3f704899f0f9cad499f27
      createSvgArtifact, createDxfArtifact, createPdfArtifact,
      getExportDimensionGraphics,
      formatDistance,
-@@ -394,12 +423,18 @@ function useDrawingExport(params: UseDrawingExportParams): UseDrawingExportResul
+@@ -393,13 +422,19 @@ function useDrawingExport(params: UseDrawingExportParams): UseDrawingExportResul
+   const models = useViewerStore(s => s.models); const anchor = useViewerStore(s => s.anchorModelIdOverride);
    const georef = useViewerStore(s => s.georefMutations); const revision = useViewerStore(s => s.mutationVersion);
    const dimensionGraphicsAt = useExportDimensionGraphics(params.measure2DResults);
-   // eslint-disable-next-line react-hooks/exhaustive-deps -- `params` is a new object each render, so every field is listed; models, anchor, georef and mutation views are read from the live store
--  return useMemo(() => createDrawingExport(params, { t, dimensionGraphicsAt, warn: message => toast.info(message) }), [
 +  const labels = useChQpHeightAnnotations(params.seriesDrawing ?? params.drawing);
 +  const heightAnnotations = labels.length ? labels : undefined;
+   // eslint-disable-next-line react-hooks/exhaustive-deps -- `params` is a new object each render, so every field is listed; models, anchor, georef and mutation views are read from the live store
+-  return useMemo(() => createDrawingExport(params, { t, dimensionGraphicsAt, warn: message => toast.info(message) }), [
 +  const exporter = useMemo(() => createDrawingExport({ ...params, heightAnnotations },
 +    { t, dimensionGraphicsAt, warn: message => toast.info(message) }), [
      t, dimensionGraphicsAt, models, anchor, georef, revision, params.drawing, params.sourceDrawing, params.placementDrawing, params.displayOptions, params.sectionPlane,

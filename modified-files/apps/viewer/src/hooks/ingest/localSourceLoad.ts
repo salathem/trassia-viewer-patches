@@ -20,7 +20,7 @@ import { startLoadSourceIdentity } from '@/lib/model-placement/loaded-source-ide
 import { type ViewerState, useViewerStore } from '@/store';
 import { toast } from '../../components/ui/toast.js';
 import { chIncompleteStepMessage } from '../../lib/ch/ch-file-validation.js';
-import { chClearLoadNotice, chSetLoadNotice } from '../../lib/ch/ch-load-notice.js';
+import { chRetireLoadNotice, chSetLoadNotice } from '../../lib/ch/ch-load-notice.js';
 import { modelAppearanceAssets } from '../../lib/appearance/model-assets.js';
 import { posthog } from '../../lib/analytics.js';
 import { importOptionalChunk } from '../../lib/chunk-version-skew.js';
@@ -293,7 +293,9 @@ export async function loadLocalSource(ctx: LocalLoadContext): Promise<void> {
     chSetLoadNotice({ fileName: file.name, message: incomplete });
     toast.error(incomplete);
   } else if (b.format !== 'unknown') {
-    chClearLoadNotice();
+    // A sound file added beside a truncated one must not retire its warning.
+    chRetireLoadNotice(target.kind === 'primary' ? []
+      : [...useViewerStore.getState().models].filter(([id]) => id !== modelId).map(([, model]) => model.sourceFile?.name ?? model.name));
   }
 
   if (!serverUploadsEnabled() && b.format === 'ifc' && !await localAdmission.admit(b.loadedBufferByteLength)) return;

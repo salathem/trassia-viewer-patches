@@ -21,10 +21,10 @@ index 8c60121e4728821e00b6feb0bff1a4136bdac83c..10a157d6130b23377055e91a6a67b86f
      canvas.height = canvasSize.height * dpr;
      ctx.scale(dpr, dpr);
 diff --git a/apps/viewer/src/hooks/useAnnotation2D.ts b/apps/viewer/src/hooks/useAnnotation2D.ts
-index 7b0589d2e07afa37bf6866b2393ca6fae789e39e..b2bbc67ca4b6d05a063eb6d6e48c1dca729b3a49 100644
+index 7b0589d2e07afa37bf6866b2393ca6fae789e39e..4f03dfbec24a3eed94e29b9b54927ec3a1422626 100644
 --- a/apps/viewer/src/hooks/useAnnotation2D.ts
 +++ b/apps/viewer/src/hooks/useAnnotation2D.ts
-@@ -185,6 +185,54 @@ export function useAnnotation2D({
+@@ -185,6 +185,53 @@ export function useAnnotation2D({
    // ── Keyboard shortcuts ────────────────────────────────────────────────
  
    useEffect(() => {
@@ -73,13 +73,12 @@ index 7b0589d2e07afa37bf6866b2393ca6fae789e39e..b2bbc67ca4b6d05a063eb6d6e48c1dca
 +      ziel.removeEventListener('keydown', handleKeyDown);
 +      ziel.removeEventListener('keyup', handleKeyUp);
 +    };
-+  
 +    }
 +
      const removeShift = registerKeyboardCommand('drawing2d.orthogonal', () => {
        shiftHeldRef.current = true;
        return false; // Measurement observes the same modifier.
-@@ -198,7 +246,7 @@ export function useAnnotation2D({
+@@ -198,7 +245,7 @@ export function useAnnotation2D({
      }, { active: () => activeTool !== 'none' || Boolean(storeRef.current.selectedAnnotation2D),
        allowInTextEntry: true, ignoreModifiers: true });
      const removeDelete = registerKeyboardCommand('drawing2d.delete', () => {
@@ -88,7 +87,7 @@ index 7b0589d2e07afa37bf6866b2393ca6fae789e39e..b2bbc67ca4b6d05a063eb6d6e48c1dca
        deleteSelectedAnnotation2D();
      }, { active: () => Boolean(storeRef.current.selectedAnnotation2D) });
      const removeKeyUp = registerKeyboardKeyUp((event) => {
-@@ -208,7 +256,7 @@ export function useAnnotation2D({
+@@ -208,7 +255,7 @@ export function useAnnotation2D({
        removeShift(); removeCancel(); removeDelete(); removeKeyUp();
      };
    }, [activeTool, setActiveTool, cancelPolygonArea2D, cancelCloudAnnotation2D,
@@ -98,10 +97,10 @@ index 7b0589d2e07afa37bf6866b2393ca6fae789e39e..b2bbc67ca4b6d05a063eb6d6e48c1dca
    // ── Mouse handlers ────────────────────────────────────────────────────
  
 diff --git a/apps/viewer/src/hooks/useMeasure2D.ts b/apps/viewer/src/hooks/useMeasure2D.ts
-index aeb69246cd4f2990021743b9402c29e1a4955203..54af012fa996f297707ed782af504b13b5f15a94 100644
+index aeb69246cd4f2990021743b9402c29e1a4955203..1be3dd59d7866f82f72ad285683105ae848e9b61 100644
 --- a/apps/viewer/src/hooks/useMeasure2D.ts
 +++ b/apps/viewer/src/hooks/useMeasure2D.ts
-@@ -101,6 +101,47 @@ export function useMeasure2D({
+@@ -101,6 +101,46 @@ export function useMeasure2D({
  
    // Keyboard handlers for shift key (orthogonal constraint)
    useEffect(() => {
@@ -143,13 +142,12 @@ index aeb69246cd4f2990021743b9402c29e1a4955203..54af012fa996f297707ed782af504b13
 +      ziel.removeEventListener('keydown', handleKeyDown);
 +      ziel.removeEventListener('keyup', handleKeyUp);
 +    };
-+  
 +    }
 +
      if (!measure2DMode) return;
      const removeOrthogonal = registerKeyboardCommand('drawing2d.orthogonal', () => {
        if (measure2DStart && measure2DCurrent && !measure2DShiftLocked) {
-@@ -124,7 +165,7 @@ export function useMeasure2D({
+@@ -124,7 +164,7 @@ export function useMeasure2D({
      return () => {
        removeOrthogonal(); removeCancel(); removeKeyUp();
      };
@@ -158,7 +156,7 @@ index aeb69246cd4f2990021743b9402c29e1a4955203..54af012fa996f297707ed782af504b13
  
    // Global mouseup handler to cancel measurement if released outside panel
    useEffect(() => {
-@@ -138,11 +179,14 @@ export function useMeasure2D({
+@@ -138,11 +178,14 @@ export function useMeasure2D({
        isMouseButtonDown.current = false;
      };
  

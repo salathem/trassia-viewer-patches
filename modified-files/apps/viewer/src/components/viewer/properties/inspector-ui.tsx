@@ -42,11 +42,11 @@ export function isNumericDisplay(value: string): boolean {
   return NUMERIC_VALUE.test(value.trim());
 }
 
-/** Trassia: rows of numbers ("38.370", "14.00 x 14.11 x 17.88") keep each number whole; in a narrow panel the label gives way. */
+/** Trassia: rows of numbers ("38'370", "14.00 x 14.11 x 17.88") keep each number whole; in a narrow panel the label gives way. */
 const NUMBER_ROW: CSSProperties = {
   gridTemplateColumns: 'minmax(0, max(var(--inspector-key-min), calc((100% - 2.5rem) * 0.4))) minmax(min-content, 3fr) auto',
 };
-const isNumberRow = (value: string) => value !== '' && (isNumericDisplay(value) || /^[-\d.,\sx]+$/.test(value));
+const isNumberRow = (value: string) => value !== '' && (isNumericDisplay(value) || /^[-\d.,'’\sx×]+$/.test(value));
 
 export function InspectorSectionTrigger({ title, count, icon, trailing, className, accessibleStatus, tooltip }: {
   title: ReactNode;

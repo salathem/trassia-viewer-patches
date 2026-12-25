@@ -47,6 +47,7 @@ interface CountedModel {
 // Kopfzeile ueber dem Bild.
 import { ChProjektFuss } from './ChProjektFuss';
 import { chZahlExakt } from '@/lib/ch/gesamt-statistik';
+import { chPhaseText } from '@/lib/ch/ladephase';
 import { chVollmodus } from '@/lib/ch/modus';
 
 export function StatusBar() {
@@ -237,7 +238,7 @@ export function StatusBar() {
         {/* A load error shows once, in the viewport's load-error card
             (#5851) — not here too. */}
         {loading ? (
-          <span className="text-primary">{progress?.phase || t('shellChrome.statusBar.loadingFallback')}</span>
+          <span className="text-primary">{chPhaseText(progress?.phase ?? '') || t('shellChrome.statusBar.loadingFallback')}</span>
         ) : (
           <span>{t('shellChrome.statusBar.ready')}</span>
         )}
