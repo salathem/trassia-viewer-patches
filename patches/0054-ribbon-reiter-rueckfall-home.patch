@@ -1,12 +1,21 @@
 diff --git a/apps/viewer/src/components/viewer/ribbon/RibbonToolbar.tsx b/apps/viewer/src/components/viewer/ribbon/RibbonToolbar.tsx
-index 2d79f14479f52052fb2a2b70693885c58a126a07..6655de13e2164681f49ce498d445227bca9937ba 100644
+index d981b56fb04e0c7f78b380a84bd5e6ad70a22b64..7772e6261a2d84c10064a27cd742adf76b02ac07 100644
 --- a/apps/viewer/src/components/viewer/ribbon/RibbonToolbar.tsx
 +++ b/apps/viewer/src/components/viewer/ribbon/RibbonToolbar.tsx
-@@ -63,6 +63,9 @@ export function RibbonToolbar({ onShowShortcuts }: RibbonToolbarProps = {} as Ri
+@@ -13,7 +13,7 @@
+  * `useRibbonContextualTab`), which the user can turn off in View.
+  */
+ 
+-import { Suspense } from 'react';
++import { Suspense, useEffect } from 'react';
+ import { ChevronDown, ChevronUp } from 'lucide-react';
+ import { Spinner } from '@/components/ui/spinner';
+ import { Button } from '@/components/ui/button';
+@@ -70,6 +70,9 @@ export function RibbonToolbar({ onShowShortcuts }: RibbonToolbarProps = {} as Ri
    const setRibbonCollapsed = useViewerStore((s) => s.setRibbonCollapsed);
  
    useRibbonContextualTab();
-+  React.useEffect(() => {
++  useEffect(() => {
 +    if (!chRibbonZeigt(storedTab)) setActiveTab('home');
 +  }, [storedTab, setActiveTab]);
  

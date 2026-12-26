@@ -1,17 +1,17 @@
 diff --git a/apps/viewer/src/i18n/en.ts b/apps/viewer/src/i18n/en.ts
-index c88e3d9f83dbcae95c3e32c6dfee947d5c5c89cf..c5d94205676a4c57dc7bd29bcd8f675e5d283c07 100644
+index f672de9dc9a6a527eeefedfc6c08db9501add585..a883fbad9a734758667f0ea083b248b942b322df 100644
 --- a/apps/viewer/src/i18n/en.ts
 +++ b/apps/viewer/src/i18n/en.ts
-@@ -170,6 +170,7 @@ import { zonesPanelEn } from './catalogues/zones-panel.en';
+@@ -78,6 +78,7 @@ import { siteLayersEn } from './catalogues/site-layers.en';
  
  /** English is assembled from feature catalogues so no locale becomes a monolith. */
  export const en = {
 +  'trassia.panel.kubatur': 'Cut and fill',
    'trassia.panel.drape': 'Terrain drape',
-   ...influxEn,
-   ...zoneEmissionEn,
+   ...solarReviewEn,
+   ...productEditorEn,
 diff --git a/apps/viewer/src/lib/agent-tools/operations/coverage-audit.ts b/apps/viewer/src/lib/agent-tools/operations/coverage-audit.ts
-index c879c2d2ef2518502100b6b62286a7643d4fec02..e4187bf82a46ee42c1b10078f52a4c9eb4306c28 100644
+index c268588ca8ccc497a82f54ad19d4cf4eacadf196..ad1e976c7a49ec2c2757ed3b7a7b4e390cc29878 100644
 --- a/apps/viewer/src/lib/agent-tools/operations/coverage-audit.ts
 +++ b/apps/viewer/src/lib/agent-tools/operations/coverage-audit.ts
 @@ -8,6 +8,7 @@ export type AuditFamily = 'core' | 'authoring' | 'clash' | 'analytics' | 'appear
@@ -23,56 +23,56 @@ index c879c2d2ef2518502100b6b62286a7643d4fec02..e4187bf82a46ee42c1b10078f52a4c9e
    model: ['authoring'], placement: ['authoring'], changes: ['authoring', 'core'], changeSets: ['authoring'],
    clash: ['clash'], validation: ['authoring'], idsStudio: ['authoring'], compare: ['coordination'], bcf: ['coordination'],
 diff --git a/apps/viewer/src/lib/panels/availability.ts b/apps/viewer/src/lib/panels/availability.ts
-index 50e9e5406b94d88f3dd9b66467ea172498d8d838..7ae5e5a0d0ff4e8a3d8138f3a983d20ea026feb9 100644
+index 5d598d2e577810e391831692c71cbba3af1c965e..41cd4f28c5ea210129f9b45c6854be04f14c2c80 100644
 --- a/apps/viewer/src/lib/panels/availability.ts
 +++ b/apps/viewer/src/lib/panels/availability.ts
 @@ -21,7 +21,7 @@ import { isCollabEnabled } from '@/lib/collab/config';
  import { isFeatureEnabled, type FeatureId } from '@/lib/features';
  import type { WorkspacePanelId } from './registry';
  
--export const PANEL_FEATURE: Readonly<Record<Exclude<WorkspacePanelId, 'drape' | 'hierarchy' | 'properties'>, FeatureId>> = {
-+export const PANEL_FEATURE: Readonly<Record<Exclude<WorkspacePanelId, 'drape' | 'kubatur' | 'hierarchy' | 'properties'>, FeatureId>> = {
+-export const PANEL_FEATURE: Readonly<Record<Exclude<WorkspacePanelId, 'drape' | 'hierarchy' | 'properties' | 'site'>, FeatureId>> = {
++export const PANEL_FEATURE: Readonly<Record<Exclude<WorkspacePanelId, 'drape' | 'kubatur' | 'hierarchy' | 'properties' | 'site'>, FeatureId>> = {
    sources: 'files.sources',
    measurements: 'tools.measure',
    lens: 'view.lens',
 diff --git a/apps/viewer/src/lib/panels/registry.ts b/apps/viewer/src/lib/panels/registry.ts
-index 6c20bbbd2a1d3d9a1629639e5cbed635bd976df3..e06acf9fd985956a11dd279c285fc68f4151c1dc 100644
+index c19a658fe3e1af1c784eada1d3e172a9c72a7d9b..ffe95ee2ebb4213bd9d026b773d524d54d03b5ed 100644
 --- a/apps/viewer/src/lib/panels/registry.ts
 +++ b/apps/viewer/src/lib/panels/registry.ts
-@@ -65,6 +65,7 @@ export type WorkspacePanelId =
+@@ -68,6 +68,7 @@ export type WorkspacePanelId =
    | 'assistant'
    | 'idsStudio'
    | 'drape'
 +  | 'kubatur'
-   | 'influx';
- 
- /** Shared task grouping for the rail, ribbon panel browser, and palette commands (#5873). */
-@@ -217,6 +218,7 @@ export const WORKSPACE_PANELS: readonly WorkspacePanelDef[] = [
+   | 'influx'
+   | 'lca'
+   | 'site';
+@@ -238,6 +239,7 @@ export const WORKSPACE_PANELS: readonly WorkspacePanelDef[] = [
    { id: 'influx', titleKey: 'influx.title', Icon: ChartLine, group: 'site', region: 'side' },
    { id: 'idsStudio', titleKey: 'idsStudio.title', Icon: ClipboardPen, group: 'check', region: 'side', prefersWide: true },
    { id: 'drape', titleKey: 'trassia.panel.drape', Icon: Mountain, group: 'author', region: 'side' },
 +  { id: 'kubatur', titleKey: 'trassia.panel.kubatur', Icon: Ruler, group: 'quantify', region: 'side' },
- ];
- 
- /** How a panel opened on an empty viewer offers a way to a model
+   { id: 'render', titleKey: 'ribbon.view.render', Icon: RenderPanelIcon, group: 'publish', region: 'side' },
+   // Life cycle assessment of the loaded models' materials (#13356). APPENDED (no Alt shortcut).
+   { id: 'lca', titleKey: 'lcaPanel.title', Icon: Leaf, group: 'quantify', region: 'side', prefersWide: true },
 diff --git a/apps/viewer/src/lib/panels/renderPanelBody.tsx b/apps/viewer/src/lib/panels/renderPanelBody.tsx
-index 24f034c4c6c5da3561a730a56f5989a462affb4c..26f5a8a822b7c98c8df96e6b94ebc74515d91c6b 100644
+index 8a3bec8208cd1d0f35cd9c3ce2c06addd6928a07..eebb818eabb6f9fd2ee6e7114434d524921fa635 100644
 --- a/apps/viewer/src/lib/panels/renderPanelBody.tsx
 +++ b/apps/viewer/src/lib/panels/renderPanelBody.tsx
-@@ -41,6 +41,8 @@ import { TOUR_ANCHORS, tourAnchor } from '@/lib/tours/anchors';
+@@ -43,6 +43,8 @@ import { TOUR_ANCHORS, tourAnchor } from '@/lib/tours/anchors';
  import { loadIdsStudioRuntime } from '@/lib/ids-studio/runtime-loader';
  // Trassia overlay (not upstream) — Paket V-DRAPE, siehe ChDrapePanel.tsx.
  import { ChDrapePanel } from '@/components/viewer/ChDrapePanel';
 +// Trassia overlay (not upstream) — Paket V-KUBATUR, siehe ChKubaturPanel.tsx.
 +import { ChKubaturPanel } from '@/components/viewer/ChKubaturPanel';
+ import { lazyViewerRuntimeChunk } from '@/sdk/lazy-viewer-runtime';
+ import { ensureMutationAuthoringRuntime } from '@/store/slices/mutationSlice.entry';
  import { useViewerStore } from '@/store';
- // Lazy: the Layers panel pulls in @ifc-lite/merge (engine + blake3); a
- // dynamic chunk keeps it out of the initial bundle until first opened.
-@@ -218,6 +220,7 @@ function panelBody(id: WorkspacePanelId, onClose: () => void): ReactNode {
-     case 'review': return <ReviewPanelBody />;
+@@ -249,6 +251,7 @@ function panelBody(id: WorkspacePanelId, onClose: () => void): ReactNode {
+     case 'review': return <ReviewPanelBody onClose={onClose} />;
      case 'idsStudio': return <IdsStudioPanelBody />;
      case 'drape': return <ChDrapePanel onClose={onClose} />;
 +    case 'kubatur': return <ChKubaturPanel onClose={onClose} />;
-     case 'changeSets': return <ChangeSetPanel onClose={onClose} />;
+     case 'changeSets': return <DeferredPanel id="changeSets" onClose={onClose} load={loadChangeSetPanel} />;
    }
  }

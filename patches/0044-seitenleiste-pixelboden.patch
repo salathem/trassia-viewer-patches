@@ -1,5 +1,5 @@
 diff --git a/apps/viewer/src/components/viewer/sidebar/SidebarDock.tsx b/apps/viewer/src/components/viewer/sidebar/SidebarDock.tsx
-index b7ae9afc385debd400aba5051175455522720fc2..e54e2e48c54170b414cd373fa88144aed3ecb45d 100644
+index 455527a514cc2e7914ef0881190ecbaf7004b196..f9fab75eda4810dffe5e96108471daa09749327b 100644
 --- a/apps/viewer/src/components/viewer/sidebar/SidebarDock.tsx
 +++ b/apps/viewer/src/components/viewer/sidebar/SidebarDock.tsx
 @@ -27,8 +27,8 @@ import { sidebarPaneDrawn } from '@/lib/panels/rendered-panels';
@@ -12,29 +12,30 @@ index b7ae9afc385debd400aba5051175455522720fc2..e54e2e48c54170b414cd373fa88144ae
  const MAX_WIDTH_PCT = 60;
  
  export function SidebarDock() {
-@@ -65,13 +65,16 @@ export function SidebarDock() {
+@@ -65,6 +65,9 @@ export function SidebarDock() {
        const parent = rootRef.current?.parentElement;
        if (!parent) return;
        const rect = parent.getBoundingClientRect();
 +      if (rect.width <= 0) return;
 +      // The limit depends on the measured dock row, not the persisted percentage.
 +      const minPct = Math.min(MIN_WIDTH_PCT, (MIN_WIDTH_PX / rect.width) * 100);
+       let latestPct: number | null = null;
        const move = (ev: MouseEvent) => {
          // The content pane's right edge is fixed against the activity bar;
-         // dragging its left edge sets the width. Clamp live to the same range
+@@ -72,7 +75,7 @@ export function SidebarDock() {
          // the store enforces so the pane doesn't rubber-band past the limits.
          const contentPx = rect.right - ACTIVITY_BAR_PX - ev.clientX;
          const pct = (contentPx / rect.width) * 100;
--        setDragPct(Math.max(MIN_WIDTH_PCT, Math.min(MAX_WIDTH_PCT, pct)));
-+        setDragPct(Math.max(minPct, Math.min(MAX_WIDTH_PCT, pct)));
+-        const clamped = Math.max(MIN_WIDTH_PCT, Math.min(MAX_WIDTH_PCT, pct));
++        const clamped = Math.max(minPct, Math.min(MAX_WIDTH_PCT, pct));
+         latestPct = clamped;
+         setDragPct(clamped);
        };
-       const teardown = () => {
-         document.removeEventListener('mousemove', move);
 diff --git a/apps/viewer/src/lib/panels/layout-migration.ts b/apps/viewer/src/lib/panels/layout-migration.ts
-index 30f4e9354afd6cdfcc20760719597feda6bb7a65..bbb61871deb757cad79575b5629f6470010f75aa 100644
+index 051f74a3e18373aac7ed463a8b33a885fd4da0c1..e8bef0c15c90ed4fd8140469c06d2960b67796c5 100644
 --- a/apps/viewer/src/lib/panels/layout-migration.ts
 +++ b/apps/viewer/src/lib/panels/layout-migration.ts
-@@ -65,7 +65,9 @@ export interface SidebarMigration {
+@@ -71,7 +71,9 @@ export interface SidebarMigration {
    changes: LayoutChange[];
  }
  
@@ -45,25 +46,3 @@ index 30f4e9354afd6cdfcc20760719597feda6bb7a65..bbb61871deb757cad79575b5629f6470
  const MAX_WIDTH_PCT = 60;
  const MAX_PRESERVED = 64;
  
-diff --git a/apps/viewer/src/store/slices/sidebarSlice.test.ts b/apps/viewer/src/store/slices/sidebarSlice.test.ts
-index ad7cc64db10e8ff5439fd06137d59e91c94e7fed..8714d7a1e52e69d6b825cb374955d02bea997d1f 100644
---- a/apps/viewer/src/store/slices/sidebarSlice.test.ts
-+++ b/apps/viewer/src/store/slices/sidebarSlice.test.ts
-@@ -59,7 +59,16 @@ describe('sidebarSlice (#1208)', () => {
-     s.getState().setSidebarWidthPct(999);
-     assert.ok(s.getState().sidebarWidthPct <= 60);
-     s.getState().setSidebarWidthPct(1);
--    assert.ok(s.getState().sidebarWidthPct >= 14);
-+    // Trassia (Paket V-PFLEGE, Patch 0044): der Boden dieser Klemme ist von
-+    // 14 auf 6 % gesenkt worden. Der Test hielt genau den Wert fest, den die
-+    // Aenderung bewusst aufgibt — ein Prozentboden waechst mit dem Bildschirm
-+    // (14 % sind auf einem 3440-px-Schirm 482 px) und ist darum der falsche
-+    // Ort fuer eine Untergrenze. Der echte, breitenabhaengige Boden liegt
-+    // seither in SidebarDock.tsx (MIN_WIDTH_PX = 240 px); diese Klemme ist
-+    // nur noch die Persistenz-Schranke gegen kaputte gespeicherte Werte.
-+    // Der Pruefgegenstand — „eine unsinnige Zahl wird geklemmt" — bleibt
-+    // unveraendert, nur die Zahl folgt der neuen Schranke.
-+    assert.ok(s.getState().sidebarWidthPct >= 6);
-   });
- 
-   it('reorders a panel to the front', () => {

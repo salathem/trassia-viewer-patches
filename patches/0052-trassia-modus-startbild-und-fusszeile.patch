@@ -1,8 +1,8 @@
 diff --git a/apps/viewer/src/components/viewer/StatusBar.tsx b/apps/viewer/src/components/viewer/StatusBar.tsx
-index 75a6d38698e799fbe4f506ef09e19402753ec50e..87ad5d88311658ecd9aebbd743bf8f4e529209e8 100644
+index a6bd2332cb51fb40bb76e57072313bf94404910e..83520ad3a1522c1ff1b80a3dfbe0d39f6de2ed84 100644
 --- a/apps/viewer/src/components/viewer/StatusBar.tsx
 +++ b/apps/viewer/src/components/viewer/StatusBar.tsx
-@@ -46,9 +46,11 @@ interface CountedModel {
+@@ -47,9 +47,11 @@ interface CountedModel {
  // Kopfzeile ueber dem Bild.
  import { ChProjektFuss } from './ChProjektFuss';
  import { chZahlExakt } from '@/lib/ch/gesamt-statistik';
@@ -14,41 +14,42 @@ index 75a6d38698e799fbe4f506ef09e19402753ec50e..87ad5d88311658ecd9aebbd743bf8f4e
    const { loading, geometryResult, ifcDataStore, models } = useIfc();
    const progress = useViewerStore(selectActiveLoadProgress);
    const selectedStoreys = useViewerStore((s) => s.selectedStoreys);
-@@ -355,13 +357,13 @@ export function StatusBar() {
-         {isFeatureEnabled('help.product-links') && <><Separator orientation="vertical" className="h-3.5" />
+@@ -357,6 +359,17 @@ export function StatusBar() {
+         <Separator orientation="vertical" className="h-3.5" />
  
-         <a
--          href="https://ifclite.dev"
-+          href={fullMode ? 'https://ifclite.dev' : 'https://trassia.ch'}
-           target="_blank"
-           rel="noopener noreferrer"
-           className="hover:text-primary transition-colors"
--          aria-label={t('shellChrome.statusBar.ifcliteAriaLabel')}
-+          aria-label={fullMode ? t('shellChrome.statusBar.ifcliteAriaLabel') : 'trassia.ch – Trassia Web-Viewer'}
-         >
--          {t('shellChrome.statusBar.ifcliteLinkLabel')}
-+          {fullMode ? t('shellChrome.statusBar.ifcliteLinkLabel') : 'trassia.ch →'}
-         </a></>}
+         <span>{t('shellChrome.statusBar.appVersion', { version: __APP_VERSION__ })}</span>
++        {/* Trassia (Paket U2): der Upstream hat seinen eigenen Link hier gestrichen, unserer bleibt. */}
++        {!fullMode && isFeatureEnabled('help.product-links') && <><Separator orientation="vertical" className="h-3.5" />
++        <a
++          href="https://trassia.ch"
++          target="_blank"
++          rel="noopener noreferrer"
++          className="hover:text-primary transition-colors"
++          aria-label="trassia.ch – Trassia Web-Viewer"
++        >
++          trassia.ch →
++        </a></>}
        </div>
  
+     </footer>
 diff --git a/apps/viewer/src/components/viewer/WelcomeFooterChips.tsx b/apps/viewer/src/components/viewer/WelcomeFooterChips.tsx
-index 0974fa5bccf1ce9b921d45d91b1320a1b13dc047..62e9105c8f78a590ae62f16f9218d685d4d0f5f3 100644
+index 24db627fad7925fef8acd051b5c151c6710d9c52..c37c4bfb21d3e8af1ab8acbf6263780b1f6e9dbf 100644
 --- a/apps/viewer/src/components/viewer/WelcomeFooterChips.tsx
 +++ b/apps/viewer/src/components/viewer/WelcomeFooterChips.tsx
-@@ -21,6 +21,7 @@
-  */
+@@ -22,6 +22,7 @@
  
+ import { useHasLoadedModel } from '@/lib/model-load-history';
  import { isFeatureEnabled } from '@/lib/features';
 +import { chVollmodus } from '@/lib/ch/modus';
- import { ArrowUpRight, Command, Sparkles } from 'lucide-react';
+ import { Button } from '@/components/ui/button';
+ import { ArrowUpRight, Command } from 'lucide-react';
  import { useTranslation } from '@/i18n';
- import { EVENT_SHOW_SHORTCUTS } from '@/lib/tours/events';
-@@ -36,7 +37,7 @@ export function WelcomeFooterChips({ tourAvailable }: {
+@@ -39,7 +40,7 @@ export function WelcomeFooterChips({ tourAvailable, hasRecentFiles = false }: {
  }) {
    const { t } = useTranslation();
    // A host can switch the product links and the tours off (`lib/features`).
 -  const links = isFeatureEnabled('help.product-links');
 +  const links = chVollmodus() && isFeatureEnabled('help.product-links');
-   const tour = tourAvailable && isTourIdAvailable('welcome');
+   const returning = useHasLoadedModel(hasRecentFiles);
+   const tour = !returning && tourAvailable && isTourIdAvailable('welcome');
    return (
-     <div className="mt-12 flex w-full flex-wrap items-center justify-between gap-x-6 gap-y-2 text-xs text-muted-foreground">

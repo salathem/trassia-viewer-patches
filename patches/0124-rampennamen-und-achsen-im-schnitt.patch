@@ -1,0 +1,52 @@
+diff --git a/apps/viewer/src/components/viewer/hierarchy/NameWithTail.tsx b/apps/viewer/src/components/viewer/hierarchy/NameWithTail.tsx
+index ebb244f6617b9aa383c57040450cbf21f65e0b68..afef87d41f5bd223a4714251b3ff51834ba68c87 100644
+--- a/apps/viewer/src/components/viewer/hierarchy/NameWithTail.tsx
++++ b/apps/viewer/src/components/viewer/hierarchy/NameWithTail.tsx
+@@ -13,7 +13,11 @@ const TAIL_SEPARATORS = [' - ', ':', ' ', '_', '-'];
+ /** Split a long name into a head that truncates and a tail that stays. The
+  *  two parts concatenate back to the exact name. */
+ export function splitNameForMiddleEllipsis(name: string): [string, string] {
+-  if (name.length < MIDDLE_ELLIPSIS_MIN_CHARS) return [name, ''];
++  if (name.length < MIDDLE_ELLIPSIS_MIN_CHARS) {
++    // Trassia 0124: "Rampenachse 1" / "Rampenachse 2" differ only in the last word, however short the name.
++    const kurz = /^(\S.{4,})(\s\S{1,6})$/.exec(name);
++    return kurz ? [kurz[1], kurz[2]] : [name, ''];
++  }
+   const windowStart = name.length - TAIL_WINDOW_CHARS;
+   for (const separator of TAIL_SEPARATORS) {
+     const at = name.lastIndexOf(separator);
+diff --git a/apps/viewer/src/components/viewer/useViewportSymbolicUploads.test.tsx b/apps/viewer/src/components/viewer/useViewportSymbolicUploads.test.tsx
+index 6fdb37e5a8938ab36e1cdf8672681222d85f3dd7..372a50422351a859eea338b253249e9f2222c60c 100644
+--- a/apps/viewer/src/components/viewer/useViewportSymbolicUploads.test.tsx
++++ b/apps/viewer/src/components/viewer/useViewportSymbolicUploads.test.tsx
+@@ -181,6 +181,6 @@ it('forwards annotation and grid sectionClipped flags unchanged (#8767)', () =>
+   render(<Probe />);
+   assert.equal(fillFlags, 'true,false');
+   assert.equal(textFlags, 'true,false');
+-  // Only the IfcAnnotation lines opt in to the model's section clip.
+-  assert.equal([...lineFlags].sort().join(','), 'alignment:false,annotation:true,grid:false');
++  // IfcAnnotation and, in Trassia mode (0124), alignment lines opt in to the model's section clip; the grid does not.
++  assert.equal([...lineFlags].sort().join(','), 'alignment:true,annotation:true,grid:false');
+ });
+diff --git a/apps/viewer/src/components/viewer/useViewportSymbolicUploads.ts b/apps/viewer/src/components/viewer/useViewportSymbolicUploads.ts
+index 150621698b41fb8892beb3e966ad4be0fc02b222..1205037592ab3c89f6e409d8018956cc881f1f12 100644
+--- a/apps/viewer/src/components/viewer/useViewportSymbolicUploads.ts
++++ b/apps/viewer/src/components/viewer/useViewportSymbolicUploads.ts
+@@ -6,6 +6,7 @@ import { useEffect, type MutableRefObject } from 'react';
+ import type { Renderer, SymbolicFillInput, SymbolicTextInput } from '@ifc-lite/renderer';
+ import { rendererLineVertexData, type RendererLineVertices } from '@/lib/renderer/line-overlay-rte';
+ import { uploadGuarded } from './gpu-owned-upload.js';
++import { chTrassiaModus } from '@/lib/ch/modus';
+ 
+ type UploadTarget = Pick<Renderer, 'setLineOverlay' | 'uploadAnnotationFills3D' | 'uploadAnnotationTexts3D'>;
+ type RendererRef = MutableRefObject<UploadTarget | null>;
+@@ -16,7 +17,8 @@ function useLineUpload(
+   visible = true, countRef?: MutableRefObject<number>,
+ ): void {
+   // IfcAnnotation lines are part of the model and clip with it (#8767); alignment and grid are reference layers.
+-  const sectionClipped = channel === 'annotation';
++  // Trassia 0124: alignments clip too. Every road has several; past the cut they hung in mid-air.
++  const sectionClipped = channel === 'annotation' || (channel === 'alignment' && chTrassiaModus());
+   useEffect(() => {
+     const renderer = rendererRef.current;
+     if (!renderer || !initialized) return;

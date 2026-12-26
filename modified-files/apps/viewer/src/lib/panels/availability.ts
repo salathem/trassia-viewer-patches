@@ -22,11 +22,13 @@ import { isCollabEnabled } from '@/lib/collab/config';
 import { isFeatureEnabled, type FeatureId } from '@/lib/features';
 import type { WorkspacePanelId } from './registry';
 
-export const PANEL_FEATURE: Readonly<Record<Exclude<WorkspacePanelId, 'drape' | 'kubatur' | 'laengsschnitt' | 'entwurf' | 'hierarchy' | 'properties'>, FeatureId>> = {
+export const PANEL_FEATURE: Readonly<Record<Exclude<WorkspacePanelId, 'drape' | 'kubatur' | 'laengsschnitt' | 'entwurf' | 'hierarchy' | 'properties' | 'site'>, FeatureId>> = {
   sources: 'files.sources',
   measurements: 'tools.measure',
   lens: 'view.lens',
+  solarAnalysis: 'check.solar',
   environment: 'view.environment',
+  render: 'view.render',
   appearance: 'view.appearance',
   drawing: 'view.drawings',
   presentation: 'view.presentation',
@@ -42,6 +44,7 @@ export const PANEL_FEATURE: Readonly<Record<Exclude<WorkspacePanelId, 'drape' | 
   charts: 'data.charts',
   gantt: 'data.schedule',
   cost: 'data.cost',
+  lca: 'data.lca',
   zones: 'data.zones',
   document: 'data.documents',
   semantic: 'data.linked-records',

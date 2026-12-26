@@ -1,5 +1,5 @@
 diff --git a/apps/viewer/src/components/viewer/sidebar/SidebarDock.tsx b/apps/viewer/src/components/viewer/sidebar/SidebarDock.tsx
-index 4435ba77ad2f41dbbbf0c4ca0f38f7d54598fe2a..b7ae9afc385debd400aba5051175455522720fc2 100644
+index 5e51085cc1f87267beafc6f31d11923e2da354aa..455527a514cc2e7914ef0881190ecbaf7004b196 100644
 --- a/apps/viewer/src/components/viewer/sidebar/SidebarDock.tsx
 +++ b/apps/viewer/src/components/viewer/sidebar/SidebarDock.tsx
 @@ -22,6 +22,7 @@ import { useViewerStore } from '@/store';
@@ -10,7 +10,7 @@ index 4435ba77ad2f41dbbbf0c4ca0f38f7d54598fe2a..b7ae9afc385debd400aba50511754555
  import { sidebarPaneDrawn } from '@/lib/panels/rendered-panels';
  import { useEmptyStartFoldsSidebarPane } from '../welcome/useEmptyStartFold';
  
-@@ -115,6 +116,7 @@ export function SidebarDock() {
+@@ -128,6 +129,7 @@ export function SidebarDock() {
              className="shell-dock-right h-full min-w-0 overflow-hidden panel-container flex flex-col"
              style={{ width: contentPx ?? `${effectivePct}%` }}
            >

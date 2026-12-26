@@ -9,6 +9,7 @@
  */
 
 import { Suspense } from 'react';
+import { PlainButton } from '@/components/ui/plain-button';
 import { lazyChunk } from '@/lib/lazy-chunk';
 import { Mountain } from 'lucide-react';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -17,6 +18,7 @@ import { useViewerStore } from '@/store';
 import { useTranslation } from '@/i18n';
 import { formatLocaleNumber } from '@/i18n/intlFormat';
 import { CH_AUTOMATIC_TERRAIN_HEIGHT, CH_TERRAIN_HEIGHT_NOTICE } from '@/lib/ch/kontext/terrain-policy';
+import { chGelaendeGrund, useChGelaendeZuFern } from '@/lib/ch/kontext/terrain-abstand';
 
 const GlobePlacementControl = lazyChunk(() => import('./GlobePlacementControl'));
 
@@ -33,6 +35,8 @@ export function WorldViewSettings({ modelId, onSetOrthogonalHeight }: {
   const cesiumTerrainSource = useViewerStore((s) => s.cesiumTerrainSource);
   const heightsAreEllipsoidal = useViewerStore((s) => s.cesiumHeightsAreEllipsoidal);
   const setHeightsAreEllipsoidal = useViewerStore((s) => s.setCesiumHeightsAreEllipsoidal);
+  const zuFern = useChGelaendeZuFern();
+  const grund = zuFern !== null ? chGelaendeGrund(zuFern, locale === 'de') : null;
   const terrainHeight = cesiumTerrainHeight !== null
     ? formatLocaleNumber(locale, cesiumTerrainHeight, { minimumFractionDigits: 1, maximumFractionDigits: 1 })
     : null;
@@ -46,9 +50,10 @@ export function WorldViewSettings({ modelId, onSetOrthogonalHeight }: {
             {t('properties.georef.heightMeters', { value: terrainHeight })}
           </span>
         ) : (
-          <span className="text-xs font-mono text-muted-foreground">{t('properties.georef.queryingEllipsis')}</span>
+          <span className="text-xs font-mono text-muted-foreground">{grund?.kurz ?? t('properties.georef.queryingEllipsis')}</span>
         )}
       </div>
+      {grund && <div role="note" className="ml-5 text-xs text-muted-foreground">{grund.lang}</div>}
       {CH_AUTOMATIC_TERRAIN_HEIGHT && cesiumTerrainSource && (
         <div className="ml-5 text-xs text-muted-foreground">
           {t('properties.georef.sampledVia', { source: cesiumTerrainSource })}
@@ -56,7 +61,7 @@ export function WorldViewSettings({ modelId, onSetOrthogonalHeight }: {
       )}
       {CH_AUTOMATIC_TERRAIN_HEIGHT && terrainHeight !== null && cesiumTerrainSaveHeight !== null && onSetOrthogonalHeight && (
         <div className="flex items-center gap-1 ml-5">
-          <button
+          <PlainButton
             onClick={() => {
               const current = useViewerStore.getState();
               if (modelId && current.cesiumSourceModelId === modelId && current.cesiumTerrainSaveHeight !== null) {
@@ -67,7 +72,7 @@ export function WorldViewSettings({ modelId, onSetOrthogonalHeight }: {
           >
             <Mountain className="h-2.5 w-2.5" />
             {t('properties.georef.setOrthogonalHeightButton', { value: terrainHeight })}
-          </button>
+          </PlainButton>
         </div>
       )}
       {/* Vertical-datum interpretation: OrthogonalHeight is orthometric by

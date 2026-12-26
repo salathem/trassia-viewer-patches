@@ -1,5 +1,76 @@
+diff --git a/apps/viewer/src/components/viewer/CesiumOverlay.init.test.tsx b/apps/viewer/src/components/viewer/CesiumOverlay.init.test.tsx
+index 5872c3a42ec4226ae0f5be843c938e5bee442ac2..4647c424f30ea179a2adca969d1095b890d6193a 100644
+--- a/apps/viewer/src/components/viewer/CesiumOverlay.init.test.tsx
++++ b/apps/viewer/src/components/viewer/CesiumOverlay.init.test.tsx
+@@ -18,6 +18,8 @@ import {
+ } from '@/test/cesium-stub';
+ import { setHudRegionNode } from '@/components/viewport-ui/hud/hud-regions';
+ import { BROWSER_ACCESS_BLOCKED } from '@/lib/geo/custom-basemap';
++// Trassia (V-WELT-FIX): die Basiskarten des Upstreams sind gesperrt, siehe basiskarten.ts.
++import { CH_BASISKARTEN_VERFUEGBAR } from '@/lib/ch/kontext/basiskarten';
+ import { CesiumOverlay } from './CesiumOverlay';
+ 
+ const INITIAL_STORE_STATE = (() => {
+@@ -65,7 +67,38 @@ afterEach(() => {
+   useViewerStore.setState(INITIAL_STORE_STATE);
+ });
+ 
+-test('configures transparent scene defaults, raises/retracts custom basemap warnings, and detaches on unmount', async () => {
++const NUR_MIT_BASISKARTEN = {
++  skip: CH_BASISKARTEN_VERFUEGBAR ? false : 'Trassia: Basiskarten gesperrt',
++};
++
++test('Trassia: gesperrte Basiskarten fragen keinen fremden Dienst an', { skip: CH_BASISKARTEN_VERFUEGBAR }, async () => {
++  for (const cesiumDataSource of ['custom', 'custom-3dtiles', 'osm-map', 'osm-buildings', 'google-photorealistic'] as const) {
++    useViewerStore.setState({
++      cesiumEnabled: true,
++      cesiumDataSource,
++      cesiumCustomBasemap: { protocol: 'xyz', url: 'https://tiles.example.org/{z}/{x}/{y}.png', credit: 'Example Tiles' },
++      cesiumCustomTilesetUrl: 'https://example.org/tileset.json',
++      cesiumIonToken: 'test-ion-token',
++      cesiumTerrainEnabled: true,
++    });
++    render(<CesiumOverlay mapConversion={TEST_MAP_CONVERSION} projectedCRS={TEST_PROJECTED_CRS} />);
++    await waitFor(
++      () => stubViewers.length === 1 && !hudHost!.textContent?.includes('Loading 3D context...'),
++      `${cesiumDataSource}: Szene bereit`,
++    );
++    const { scene } = stubViewers[0];
++    assert.equal(stubProviders.length, 0, cesiumDataSource);
++    assert.equal(pendingCustomTilesets.length, 0, cesiumDataSource);
++    assert.equal(pendingTerrain.length, 0, cesiumDataSource);
++    assert.equal(scene.globe.show, true, cesiumDataSource);
++    assert.equal(scene.globe.depthTestAgainstTerrain, true, cesiumDataSource);
++    assert.equal(scene.screenSpaceCameraController.enableInputs, false, cesiumDataSource);
++    cleanup();
++    resetCesiumStub();
++  }
++});
++
++test('configures transparent scene defaults, raises/retracts custom basemap warnings, and detaches on unmount', NUR_MIT_BASISKARTEN, async () => {
+   useViewerStore.setState({
+     cesiumEnabled: true,
+     cesiumDataSource: 'custom',
+@@ -131,7 +164,7 @@ test('configures transparent scene defaults, raises/retracts custom basemap warn
+   assert.equal(viewer.destroyed, true);
+ });
+ 
+-test('attaches live custom-3dtiles tilesets and destroys cancelled ones instead of leaking primitives', async () => {
++test('attaches live custom-3dtiles tilesets and destroys cancelled ones instead of leaking primitives', NUR_MIT_BASISKARTEN, async () => {
+   useViewerStore.setState({
+     cesiumEnabled: true,
+     cesiumDataSource: 'custom-3dtiles',
+@@ -204,7 +237,7 @@ test('attaches live custom-3dtiles tilesets and destroys cancelled ones instead
+   assert.equal(cancelledViewer.addedPrimitives.length, 0);
+ });
+ 
+-test('renders warning output chips when custom basemap or custom tileset URL is missing', async () => {
++test('renders warning output chips when custom basemap or custom tileset URL is missing', NUR_MIT_BASISKARTEN, async () => {
+   useViewerStore.setState({
+     cesiumEnabled: true,
+     cesiumDataSource: 'custom',
 diff --git a/apps/viewer/src/components/viewer/CesiumOverlay.tsx b/apps/viewer/src/components/viewer/CesiumOverlay.tsx
-index 5022b6a6e17b9a6ad6770f5bf3586472e0dedbdf..6e721cd6265333e9dca3d6d3bac5ce4c187c7856 100644
+index 2528f971661053eba0e0f90d046bf9c75ec5de01..be58342f615a5c9c0b13d0740fbae2b414f9b482 100644
 --- a/apps/viewer/src/components/viewer/CesiumOverlay.tsx
 +++ b/apps/viewer/src/components/viewer/CesiumOverlay.tsx
 @@ -46,6 +46,9 @@ import { useChCesiumTiles } from './cesium/useChCesiumTiles';
@@ -12,57 +83,34 @@ index 5022b6a6e17b9a6ad6770f5bf3586472e0dedbdf..6e721cd6265333e9dca3d6d3bac5ce4c
  
  export interface CesiumOverlayProps {
    mapConversion?: MapConversion;
-@@ -213,7 +216,30 @@ export function CesiumOverlay({
-         scene.globe.showGroundAtmosphere = false;
-         scene.backgroundColor = Cesium.Color.TRANSPARENT;
-         scene.globe.baseColor = Cesium.Color.TRANSPARENT;
--        if (dataSource === 'osm-map') {
-+        // Trassia (V-WELT-FIX): fail-closed statt still scheitern.
-+        //
-+        // Keine der vier Basiskarten kann unter unserer CSP laden — drei
-+        // brauchen Cesium ion (`api.cesium.com`), `osm-map` braucht
-+        // `tile.openstreetmap.org`, `custom` einen frei eingetippten Host.
-+        // Keiner davon steht in `docker/security-headers.conf`, und keiner
-+        // soll dort hin (Kosten, Nutzungsbedingungen, kein Token im Bundle).
-+        //
-+        // Nur die Auswahl im Panel auszublenden haette NICHT gereicht: der
-+        // gespeicherte Vorgabewert ist `google-photorealistic`, der Zweig
-+        // unten ruft ungefragt Cesium ion, und der CSP-Verstoss waere
-+        // geblieben. Fail-closed heisst, dass die Anfrage unterbleibt.
-+        //
-+        // Der Globus bleibt dabei SICHTBAR — anders als im `else`-Zweig
-+        // unten, der ihn abstellt, weil Photorealistic seinen eigenen Boden
-+        // mitbraechte. Ohne Basiskarte gibt es diesen Boden nicht, und das
-+        // swisstopo-Terrain samt Orthofoto liegt genau darauf
-+        // (`overlay/.../cesium/useChSwisstopoUmgebung.ts`).
-+        //
-+        // Begruendung und der Weg zurueck: `lib/ch/kontext/basiskarten.ts`.
-+        if (!CH_BASISKARTEN_VERFUEGBAR) {
-+          scene.globe.show = true;
-+          scene.globe.shadows = Cesium.ShadowMode.RECEIVE_ONLY;
-+        } else if (dataSource === 'osm-map') {
-           // Plain OpenStreetMap slippy map: a simple, uncluttered flat base
-           // map (no satellite imagery, no 3D massing) for users who find the
-           // photorealistic globe overwhelming (#1744). The globe drapes the
+@@ -178,7 +181,8 @@ export function CesiumOverlay({
+         });
+         if (cancelled || !lifetime.isLive(viewer)) { destroyOwnedViewer(); return; }
+ 
+-        if (terrainEnabled && (ionToken || dataSource === 'osm-buildings' || dataSource === 'osm-map')) {
++        // Trassia: auch das Weltgelaende kommt von Cesium ion, seit 19.0.0 ohne eigenen Schluessel. Gleiche Sperre.
++        if (CH_BASISKARTEN_VERFUEGBAR && terrainEnabled && (ionToken || dataSource === 'osm-buildings' || dataSource === 'osm-map')) {
+           try {
+             const terrainProvider = ionToken ? await Cesium.CesiumTerrainProvider.fromIonAssetId(1)
+               : typeof Cesium.createWorldTerrainAsync === 'function' ? await Cesium.createWorldTerrainAsync() : null;
 diff --git a/apps/viewer/src/components/viewer/cesium/addDataSourceLayer.ts b/apps/viewer/src/components/viewer/cesium/addDataSourceLayer.ts
-index 49fdb5972f49df672143a65fa6a874675afb591c..42ca32997c2b076976d2811256336a63ca6a7c4f 100644
+index d44e10e20c66f3f9839131375fee27e053d6e5f2..7317e349d931ee1a9b1cccac763de2d7b1c3cfb3 100644
 --- a/apps/viewer/src/components/viewer/cesium/addDataSourceLayer.ts
 +++ b/apps/viewer/src/components/viewer/cesium/addDataSourceLayer.ts
-@@ -17,6 +17,11 @@ import type { CesiumViewerLifetime } from './cesium-viewer-lifetime';
-  * (a missing tileset here silently leaves the globe alone, which is the
-  * existing, accepted behaviour for OSM Buildings / Google Photorealistic).
-  */
+@@ -3,6 +3,10 @@
+  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
+ 
+ import type { CesiumViewerLifetime } from './cesium-viewer-lifetime';
 +// Trassia (V-WELT-FIX): warum die Basiskarten stillgelegt sind und was an
-+// ihre Stelle getreten ist. Seit Pin 6.5.0 lebt diese Funktion in einer
++// ihre Stelle getreten ist. Seit Pin 6.5.0 lebt `addDataSourceLayer` in einer
 +// eigenen Datei (Upstream-Umbau); der Riegel zieht mit.
 +import { CH_BASISKARTEN_VERFUEGBAR } from '@/lib/ch/kontext/basiskarten';
-+
- export async function addDataSourceLayer(
-   Cesium: typeof import('cesium'),
-   viewer: InstanceType<typeof import('cesium').Viewer>,
-@@ -24,6 +29,12 @@ export async function addDataSourceLayer(
-   ionToken: string,
+ 
+ // Register before attaching to the scene so even the first failed tile is
+ // reported. A retired viewer must never invalidate the next study's context.
+@@ -35,6 +39,12 @@ export async function addDataSourceLayer(
    lifetime: CesiumViewerLifetime,
+   onOsmFailure: () => void,
  ): Promise<InstanceType<typeof import('cesium').Cesium3DTileset> | null> {
 +  // Trassia (V-WELT-FIX): die zweite Haelfte des fail-closed-Riegels. Ohne
 +  // diese Zeile liefe der `default`-Zweig unten in
@@ -73,3 +121,106 @@ index 49fdb5972f49df672143a65fa6a874675afb591c..42ca32997c2b076976d2811256336a63
    try {
      switch (dataSource) {
        case 'osm-map':
+diff --git a/apps/viewer/src/components/viewer/cesium/initCesiumViewer.credit.test.ts b/apps/viewer/src/components/viewer/cesium/initCesiumViewer.credit.test.ts
+index bc0d902b9d2e6e38eaebcefc29428c491003e95e..3ef1a18554b7d7848e07aea88a85f29249da63c0 100644
+--- a/apps/viewer/src/components/viewer/cesium/initCesiumViewer.credit.test.ts
++++ b/apps/viewer/src/components/viewer/cesium/initCesiumViewer.credit.test.ts
+@@ -6,6 +6,10 @@ import assert from 'node:assert/strict';
+ import { test } from 'node:test';
+ import * as Cesium from 'cesium';
+ import { setupCesiumDataSource, type SetupCesiumDataSourceParams } from './initCesiumViewer';
++// Trassia (V-WELT-FIX): die Basiskarten des Upstreams sind gesperrt, siehe basiskarten.ts.
++import { CH_BASISKARTEN_VERFUEGBAR } from '@/lib/ch/kontext/basiskarten';
++
++const NUR_MIT_BASISKARTEN = { skip: CH_BASISKARTEN_VERFUEGBAR ? false : 'Trassia: Basiskarten gesperrt' };
+ 
+ /**
+  * Run the real data-source setup and return the credit the base map was given.
+@@ -39,13 +43,13 @@ async function baseMapCredit(
+   return credit;
+ }
+ 
+-test('OSM Map shows its OpenStreetMap credit without a click', async () => {
++test('OSM Map shows its OpenStreetMap credit without a click', NUR_MIT_BASISKARTEN, async () => {
+   const credit = await baseMapCredit({ dataSource: 'osm-map', customBasemap: null });
+   assert.match(credit.html, /openstreetmap\.org\/copyright.*OpenStreetMap<\/a> contributors/);
+   assert.equal(credit.showOnScreen, true);
+ });
+ 
+-test('a custom base map shows its provider credit without a click', async () => {
++test('a custom base map shows its provider credit without a click', NUR_MIT_BASISKARTEN, async () => {
+   const credit = await baseMapCredit({
+     dataSource: 'custom',
+     customBasemap: {
+diff --git a/apps/viewer/src/components/viewer/cesium/initCesiumViewer.ts b/apps/viewer/src/components/viewer/cesium/initCesiumViewer.ts
+index 22a7b7048f2c1e3a705f5ab499566de4ce436643..036bc492a0bcf9008fa8f849cec586316a10ad38 100644
+--- a/apps/viewer/src/components/viewer/cesium/initCesiumViewer.ts
++++ b/apps/viewer/src/components/viewer/cesium/initCesiumViewer.ts
+@@ -130,7 +130,30 @@ export async function setupCesiumDataSource({
+ }: SetupCesiumDataSourceParams): Promise<void> {
+   const scene = viewer.scene;
+ 
+-  if (dataSource === 'osm-map') {
++  // Trassia (V-WELT-FIX): fail-closed statt still scheitern.
++  //
++  // Keine der vier Basiskarten kann unter unserer CSP laden — drei
++  // brauchen Cesium ion (`api.cesium.com`), `osm-map` braucht
++  // `tile.openstreetmap.org`, `custom` einen frei eingetippten Host.
++  // Keiner davon steht in `docker/security-headers.conf`, und keiner
++  // soll dort hin (Kosten, Nutzungsbedingungen, kein Token im Bundle).
++  //
++  // Nur die Auswahl im Panel auszublenden haette NICHT gereicht: der
++  // gespeicherte Vorgabewert ist `google-photorealistic`, der Zweig
++  // unten ruft ungefragt Cesium ion, und der CSP-Verstoss waere
++  // geblieben. Fail-closed heisst, dass die Anfrage unterbleibt.
++  //
++  // Der Globus bleibt dabei SICHTBAR — anders als im `else`-Zweig
++  // unten, der ihn abstellt, weil Photorealistic seinen eigenen Boden
++  // mitbraechte. Ohne Basiskarte gibt es diesen Boden nicht, und das
++  // swisstopo-Terrain samt Orthofoto liegt genau darauf
++  // (`overlay/.../cesium/useChSwisstopoUmgebung.ts`).
++  //
++  // Begruendung und der Weg zurueck: `lib/ch/kontext/basiskarten.ts`.
++  if (!CH_BASISKARTEN_VERFUEGBAR) {
++    scene.globe.show = true;
++    scene.globe.shadows = Cesium.ShadowMode.RECEIVE_ONLY;
++  } else if (dataSource === 'osm-map') {
+     // Plain OpenStreetMap slippy map: a simple, uncluttered flat base
+     // map (no satellite imagery, no 3D massing) for users who find the
+     // photorealistic globe overwhelming (#1744). The globe drapes the
+diff --git a/apps/viewer/src/components/viewer/properties/PlacementGlobe.tsx b/apps/viewer/src/components/viewer/properties/PlacementGlobe.tsx
+index 0b2d0b05af8bbef6d4c2db5ced5e8f683d1d891f..593fce0377ec4f9f2451c471e36672b6ccbf5d7a 100644
+--- a/apps/viewer/src/components/viewer/properties/PlacementGlobe.tsx
++++ b/apps/viewer/src/components/viewer/properties/PlacementGlobe.tsx
+@@ -9,6 +9,7 @@ import { Input } from '@/components/ui/input';
+ import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
+ import { useTranslation } from '@/i18n';
+ import { isFeatureEnabled } from '@/lib/features';
++import { CH_BASISKARTEN_VERFUEGBAR } from '@/lib/ch/kontext/basiskarten';
+ import { probeMapWebglSupport } from '@/lib/geo/map-webgl-support';
+ import type { LatLon } from '@/lib/geo/reproject';
+ import type { GeocodeResult } from './location-map-geocode';
+@@ -172,7 +173,10 @@ export function PlacementGlobe(props: Props) {
+   const autoOpen = useCallback((button: HTMLButtonElement | null) => {
+     if (button) openGlobe();
+   }, [openGlobe]);
+-  if (!isFeatureEnabled('privacy.third-party') || unsupported) return null;
++  // Trassia (V-WELT-FIX): die Weltkugel lebt von OpenStreetMap, Nominatim, Open-Meteo
++  // und Cesium ion; keiner dieser Hosts ist freigegeben. Der Standort wird auf der
++  // swisstopo-Karte darunter gesetzt.
++  if (!CH_BASISKARTEN_VERFUEGBAR || !isFeatureEnabled('privacy.third-party') || unsupported) return null;
+   return (
+     <Dialog open={open} onOpenChange={setOpen}>
+       <div className="px-3">
+diff --git a/apps/viewer/src/test/cesium-stub.ts b/apps/viewer/src/test/cesium-stub.ts
+index 8e1360ab0724ccd4abebfc1a456d6c258812bad0..5822346f2464a67019c73edd0c839741f20c67f9 100644
+--- a/apps/viewer/src/test/cesium-stub.ts
++++ b/apps/viewer/src/test/cesium-stub.ts
+@@ -174,6 +174,7 @@ export class StubViewer {
+   }
+ 
+   destroy(): void { this.destroyed = true; }
++  isDestroyed(): boolean { return this.destroyed; }
+ }
+ 
+ export { StubViewer as Viewer };

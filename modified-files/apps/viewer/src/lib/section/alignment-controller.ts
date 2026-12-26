@@ -3,12 +3,13 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import { create } from 'zustand';
 import { contiguousSourceBytes } from '@ifc-lite/parser';
-import { nearestCardinalAxis } from '@ifc-lite/renderer';
+import { nearestCardinalAxis } from '@ifc-lite/renderer/core';
 import { useViewerStore } from '@/store';
 import { resolveExportModel } from '@/components/viewer/export-model-selection';
 import { getWholeSourceForWorker } from '@/lib/overlay-parse/source-handoff';
 import { displayedTranslation, placementFor } from '@/lib/model-placement/state';
 import { AlignmentClient } from './alignment-client';
+import { chAchsAuswerter } from '@/lib/ch/alignment-szene';
 import { placementCoordinateInfo } from './placement-coordinate-info';
 import { mergedSectionBounds, sectionAxisRange, worldToPercent } from './section-distance';
 import { customPlaneCenter } from '@/store/slices/section-plane-center';
@@ -24,7 +25,7 @@ interface AlignmentToolState {
 /** Ephemeral UI only; the geometric binding lives on the canonical cut. */
 export const useAlignmentToolState = create<AlignmentToolState>(() => ({ choosing: false, busy: false }));
 
-let client: AlignmentClient | undefined;
+let client: Pick<AlignmentClient, 'request' | 'close'> | undefined;
 let generation = 0;
 let request = 0;
 let queuedDistance: number | undefined;
@@ -120,7 +121,9 @@ export async function bindAlignment(modelId: string, expressId: number, distance
     } else {
       source = getWholeSourceForWorker(model.ifcDataStore);
     }
-    client = new AlignmentClient();
+    // Trassia 0120: the core rejects axes with vertical curves; an edited file still goes through it.
+    client = (view?.hasPendingChanges() ? null : chAchsAuswerter(model.ifcDataStore, state.models.get(modelId), expressId, state.georefMutations.get(modelId)))
+      ?? new AlignmentClient();
     const opened = await client.request({ kind: 'open', source, expressId });
     if (version !== generation) return;
     let target = queuedDistance ?? distance; queuedDistance = undefined;

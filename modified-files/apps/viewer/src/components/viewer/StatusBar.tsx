@@ -9,6 +9,7 @@ import { sameModelsExceptGeometry } from '@/lib/streaming-refresh';
 import { Boxes, CheckCircle2, AlertCircle, Layers } from 'lucide-react';
 import { Spinner } from '@/components/ui/spinner';
 import { Separator } from '@/components/ui/separator';
+import { PlainButton } from '@/components/ui/plain-button';
 import { formatNumber } from '@/lib/utils';
 import { resolveEntityRef, useViewerStore } from '@/store';
 import { selectActiveLoadProgress, selectLoadCanceller } from '@/store/slices/loadingSlice';
@@ -17,28 +18,28 @@ import { useIfc } from '@/hooks/useIfc';
 import { useWebGPU } from '@/hooks/useWebGPU';
 import { useViewportStatusSummary } from '@/hooks/useViewportStatusSummary';
 import { FlavorIndicator } from '@/components/extensions/FlavorIndicator';
-import { StatusBarPresentationButton } from './StatusBarPresentationButton';
 import { StatusBarWorkspaceChip } from './StatusBarWorkspaceChip';
-import { AgentBridgeStatusSlot } from '@/components/agent-bridge/AgentBridgeHost';
+import { AgentBridgeStatusSlot } from '@/components/agent-bridge/AgentBridgeStatusSlot';
 import { ActivityTrayButton } from './activity/ActivityTray';
 import { FpsMemoryStats, TriangleCount } from './PerformanceStats';
 import { sharedEffectivePhysicalEntityIds } from '@/lib/physical-objects';
-import { collectMeshedIds, countShapedObjects, createShapePredicate } from '@/lib/object-count';
+import { collectMeshedIds, countShapedObjects, sharedMeshedIds, createShapePredicate } from '@/lib/object-count';
 import { useLoadWindowHold } from '@/hooks/loadWindow';
 import { ownedAggregationRelationships } from '@/utils/entity-ownership';
 import type { IfcDataStore } from '@ifc-lite/parser';
 import { toGlobalIdFromModels } from '@/store/globalId';
+import { hasUnboundedStreamingModel } from '@/store/unboundedStreaming';
 import type { EntityRef } from '@/store/types';
 import { getLegacyMutationView } from '@/sdk/adapters/model-compat';
 import { isStoreyLikeSpatialTypeName } from '@ifc-lite/data';
 import { effectiveContextType } from './EntityContextMenu.effective-selection';
-import { effectiveStoreyMemberIds } from './EntityContextMenu.effective-storey';
+import { storeyContents } from '@/store/basketVisibleSet.refs';
 
 /** One loaded model's store paired with the geometry produced from it. */
 interface CountedModel {
   modelId: string;
   store: IfcDataStore;
-  meshedIds: Set<number>;
+  meshedIds: ReadonlySet<number>;
   geometryReady: boolean;
 }
 // Trassia overlay (Paket UX-KOPF, Marco-Befund 2026-09-02): der Status der
@@ -46,6 +47,7 @@ interface CountedModel {
 // Kopfzeile ueber dem Bild.
 import { ChProjektFuss } from './ChProjektFuss';
 import { chZahlExakt } from '@/lib/ch/gesamt-statistik';
+import { chPhaseText } from '@/lib/ch/ladephase';
 import { chVollmodus } from '@/lib/ch/modus';
 
 export function StatusBar() {
@@ -81,6 +83,8 @@ export function StatusBar() {
   // its walk ran inside the drain and finalize that end the load. A model that
   // had settled before keeps its count while another model loads.
   const loadHold = useLoadWindowHold();
+  // A streamed model keeps no entity lists or meshes to count, so it never settles into a number.
+  const streaming = hasUnboundedStreamingModel(models);
   const { countedModels, heldModels } = useMemo<{ countedModels: CountedModel[]; heldModels: number }>(() => {
     const { models, ifcDataStore, geometryResult } = countSource;
     if (models.size > 0) {
@@ -90,7 +94,7 @@ export function StatusBar() {
       for (const model of models.values()) {
         // Held first: a model that is loading has no store yet, and must still show the dash, not a 0.
         if (loadHold.isHeld(model.id)) { held++; continue; }
-        if (!model.ifcDataStore) continue;
+        if (!model.ifcDataStore || model.isUnboundedStreaming) continue;
         const toLocalId = (id: number): number => {
           const ref = resolveInModel(model.id, id);
           return ref?.expressId ?? id;
@@ -98,7 +102,9 @@ export function StatusBar() {
         out.push({
           modelId: model.id,
           store: model.ifcDataStore,
-          meshedIds: collectMeshedIds(model.geometryResult, toLocalId),
+          // Without an id offset the drawn ids are the model's own: share the hierarchy's scan of them.
+          meshedIds: model.geometryResult && model.idOffset === 0
+            ? sharedMeshedIds(model.geometryResult) : collectMeshedIds(model.geometryResult, toLocalId),
           geometryReady: model.geometryResult != null,
         });
       }
@@ -109,7 +115,7 @@ export function StatusBar() {
     return { countedModels: [{
       modelId: 'legacy',
       store: ifcDataStore,
-      meshedIds: collectMeshedIds(geometryResult),
+      meshedIds: geometryResult ? sharedMeshedIds(geometryResult) : new Set<number>(),
       geometryReady: geometryResult != null,
     }], heldModels: 0 };
   }, [countSource, loadHold]);
@@ -146,7 +152,7 @@ export function StatusBar() {
       });
     }
     return total;
-  }, [countedModels, physicalIdsByModel]);
+  }, [countedModels, models.size, mutationViews, physicalIdsByModel]);
 
   // `selectedStoreys` can contain legacy/local ids from HierarchyPanel or
   // renderer/global ids from other store clients. Resolve global ids through
@@ -203,7 +209,7 @@ export function StatusBar() {
       if (!owner) continue;
       const view = models.size > 0 ? mutationViews.get(modelId) ?? null
         : getLegacyMutationView(mutationViews) ?? null;
-      const storeyElements = effectiveStoreyMemberIds(owner.store, view, storeyId);
+      const storeyElements = storeyContents(owner.store, view, storeyId);
       let hasShape = predicates.get(modelId);
       if (!hasShape) {
         hasShape = createShapePredicate({
@@ -222,16 +228,17 @@ export function StatusBar() {
     // the model — fall back to the whole-model total. A storey that resolves
     // and genuinely holds no objects reports 0, which is the answer.
     return selectedRefs.size > 0 ? count : totalObjects;
-  }, [selectedStoreys, activeStorey, selectedEntities, countedModels, models, mutationViews, mutationVersion, physicalIdsByModel, totalObjects]);
+    // An edit in place reaches this through `physicalIdsByModel`, which is rebuilt on every mutation version.
+  }, [selectedStoreys, activeStorey, selectedEntities, countedModels, models, mutationViews, physicalIdsByModel, totalObjects]);
 
   return (
-    <div className="h-7 px-3 border-t border-divider bg-panel flex items-center justify-between gap-3 text-xs text-muted-foreground">
+    <footer className="h-7 px-3 border-t border-divider bg-panel flex items-center justify-between gap-3 text-xs text-muted-foreground">
       {/* Left: Status */}
       <div className="flex min-w-0 flex-1 items-center gap-3">
         {/* A load error shows once, in the viewport's load-error card
             (#5851) — not here too. */}
         {loading ? (
-          <span className="text-primary">{progress?.phase || t('shellChrome.statusBar.loadingFallback')}</span>
+          <span className="text-primary">{chPhaseText(progress?.phase ?? '') || t('shellChrome.statusBar.loadingFallback')}</span>
         ) : (
           <span>{t('shellChrome.statusBar.ready')}</span>
         )}
@@ -240,14 +247,13 @@ export function StatusBar() {
             `h-6` keeps the 24px target minimum (WCAG 2.5.8, #5826) inside
             the 28px bar; `py-0.5` on the 14px label made it 20px (#8802). */}
         {activeStreamCanceller && (
-          <button
-            type="button"
+          <PlainButton
             onClick={() => selectLoadCanceller(useViewerStore.getState())?.()}
-            className="inline-flex h-6 items-center px-2 rounded border border-destructive/40 text-destructive text-2xs uppercase tracking-wider hover:bg-destructive hover:text-destructive-foreground transition-colors"
+            className="inline-flex h-6 items-center px-2 rounded border border-destructive/40 text-destructive text-2xs uppercase tracking-wider hover:bg-destructive hover:text-destructive-foreground"
             title={t('shellChrome.statusBar.cancelStreamTitle')}
           >
-            {t('shellChrome.statusBar.cancelButton')}
-          </button>
+            {t('common.cancel')}
+          </PlainButton>
         )}
 
         {/* Storey pill — moved from `ViewportOverlays` (#5504). Passive, so a
@@ -295,8 +301,9 @@ export function StatusBar() {
               minimum width wide enough for the dash and a typical count, so the
               dash-to-number swap does not shift the bar; a long count (for example
               "1 / 1,000,000") still widens it. */}
-          <span className="inline-block min-w-24 tabular-nums" data-testid="status-element-count" aria-busy={countPending || undefined}>
-            {countPending ? '—' : formatNumber(visibleElements)}
+          <span className="inline-block min-w-24 tabular-nums" data-testid="status-element-count" aria-busy={countPending || undefined}
+            title={streaming ? t('properties.modelMetadata.trianglesStreaming') : undefined}>
+            {countPending || streaming ? '—' : formatNumber(visibleElements)}
             {selectedStoreys.size > 0 && totalObjects !== visibleElements && (
               <span className="opacity-60"> / {formatNumber(totalObjects)}</span>
             )}
@@ -326,9 +333,9 @@ export function StatusBar() {
           {webgpu.checking ? (
             <Spinner size="sm" className="text-muted-foreground" />
           ) : webgpu.supported ? (
-            <CheckCircle2 className="h-3.5 w-3.5 text-status-ok" />
+            <CheckCircle2 className="h-3.5 w-3.5 text-foreground" />
           ) : (
-            <AlertCircle className="h-3.5 w-3.5 text-destructive" />
+            <AlertCircle className="h-3.5 w-3.5 text-foreground" />
           )}
           <span className={!webgpu.supported && !webgpu.checking ? 'text-destructive' : ''}>
             {t(
@@ -346,27 +353,26 @@ export function StatusBar() {
         <AgentBridgeStatusSlot />
         <StatusBarWorkspaceChip />
         <ActivityTrayButton />
-        <StatusBarPresentationButton />
-        {isFeatureEnabled('automate.extensions') && <><Separator orientation="vertical" className="h-3.5" />
-          <FlavorIndicator onClick={() => useViewerStore.getState().setFlavorDialogRequested(true)} /></>}
+        {isFeatureEnabled('automate.extensions') && (
+          <FlavorIndicator onClick={() => useViewerStore.getState().setFlavorDialogRequested(true)} />
+        )}
 
         <Separator orientation="vertical" className="h-3.5" />
 
         <span>{t('shellChrome.statusBar.appVersion', { version: __APP_VERSION__ })}</span>
-
-        {isFeatureEnabled('help.product-links') && <><Separator orientation="vertical" className="h-3.5" />
-
+        {/* Trassia (Paket U2): der Upstream hat seinen eigenen Link hier gestrichen, unserer bleibt. */}
+        {!fullMode && isFeatureEnabled('help.product-links') && <><Separator orientation="vertical" className="h-3.5" />
         <a
-          href={fullMode ? 'https://ifclite.dev' : 'https://trassia.ch'}
+          href="https://trassia.ch"
           target="_blank"
           rel="noopener noreferrer"
           className="hover:text-primary transition-colors"
-          aria-label={fullMode ? t('shellChrome.statusBar.ifcliteAriaLabel') : 'trassia.ch – Trassia Web-Viewer'}
+          aria-label="trassia.ch – Trassia Web-Viewer"
         >
-          {fullMode ? t('shellChrome.statusBar.ifcliteLinkLabel') : 'trassia.ch →'}
+          trassia.ch →
         </a></>}
       </div>
 
-    </div>
+    </footer>
   );
 }

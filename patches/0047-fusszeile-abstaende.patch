@@ -1,17 +1,17 @@
 diff --git a/apps/viewer/src/components/viewer/StatusBar.tsx b/apps/viewer/src/components/viewer/StatusBar.tsx
-index 5c7172ae5d2067b912e079a5a32caf181f9d5c50..691af2b7184813686906e8245260e246ade2b90d 100644
+index f8d9a0c269f6bc4c0f30bcd5eb40625e7699f78f..cc5225cef6fae225a49e2d4a24c99f4526fc801b 100644
 --- a/apps/viewer/src/components/viewer/StatusBar.tsx
 +++ b/apps/viewer/src/components/viewer/StatusBar.tsx
-@@ -222,7 +222,7 @@ export function StatusBar() {
-   }, [selectedStoreys, activeStorey, selectedEntities, countedModels, models, mutationViews, mutationVersion, physicalIdsByModel, totalObjects]);
+@@ -228,7 +228,7 @@ export function StatusBar() {
+   }, [selectedStoreys, activeStorey, selectedEntities, countedModels, models, mutationViews, physicalIdsByModel, totalObjects]);
  
    return (
--    <div className="h-7 px-3 border-t border-divider bg-panel flex items-center justify-between text-xs text-muted-foreground">
-+    <div className="h-7 px-3 border-t border-divider bg-panel flex items-center justify-between gap-3 text-xs text-muted-foreground">
+-    <footer className="h-7 px-3 border-t border-divider bg-panel flex items-center justify-between text-xs text-muted-foreground">
++    <footer className="h-7 px-3 border-t border-divider bg-panel flex items-center justify-between gap-3 text-xs text-muted-foreground">
        {/* Left: Status */}
        <div className="flex min-w-0 flex-1 items-center gap-3">
          {/* A load error shows once, in the viewport's load-error card
-@@ -284,7 +284,8 @@ export function StatusBar() {
+@@ -289,7 +289,8 @@ export function StatusBar() {
        </div>
  
        {/* Center: Model Stats */}
@@ -21,7 +21,7 @@ index 5c7172ae5d2067b912e079a5a32caf181f9d5c50..691af2b7184813686906e8245260e246
          <div className="flex items-center gap-1.5">
            <Boxes className="h-3.5 w-3.5" />
            {/* A dash until the load settles, never a provisional 0. Tabular figures and a
-@@ -310,6 +311,7 @@ export function StatusBar() {
+@@ -316,6 +317,7 @@ export function StatusBar() {
  
        {/* Right: Performance */}
        <div className="flex shrink-0 items-center gap-3">

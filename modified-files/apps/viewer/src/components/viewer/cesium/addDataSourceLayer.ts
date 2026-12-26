@@ -3,6 +3,20 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
 import type { CesiumViewerLifetime } from './cesium-viewer-lifetime';
+// Trassia (V-WELT-FIX): warum die Basiskarten stillgelegt sind und was an
+// ihre Stelle getreten ist. Seit Pin 6.5.0 lebt `addDataSourceLayer` in einer
+// eigenen Datei (Upstream-Umbau); der Riegel zieht mit.
+import { CH_BASISKARTEN_VERFUEGBAR } from '@/lib/ch/kontext/basiskarten';
+
+// Register before attaching to the scene so even the first failed tile is
+// reported. A retired viewer must never invalidate the next study's context.
+export function watchOsmFailures(
+  tileset: Pick<import('cesium').Cesium3DTileset, 'tileFailed'>,
+  lifetime: Pick<CesiumViewerLifetime, 'onRetire'>,
+  warn: () => void,
+) {
+  lifetime.onRetire(tileset.tileFailed.addEventListener(warn));
+}
 
 /**
  * Add the selected built-in 3D context tileset to the Cesium viewer. Returns
@@ -14,20 +28,16 @@ import type { CesiumViewerLifetime } from './cesium-viewer-lifetime';
  * `CesiumOverlay`'s init effect, where a failure can be surfaced as a visible
  * `basemapWarning` rather than swallowed by this function's catch-all. This
  * function owns only the three sources whose failure is non-fatal-by-design
- * (a missing tileset here silently leaves the globe alone, which is the
- * existing, accepted behaviour for OSM Buildings / Google Photorealistic).
+ * (the caller surfaces missing OSM buildings so a study cannot mistake
+ * a failed load for an unobstructed site).
  */
-// Trassia (V-WELT-FIX): warum die Basiskarten stillgelegt sind und was an
-// ihre Stelle getreten ist. Seit Pin 6.5.0 lebt diese Funktion in einer
-// eigenen Datei (Upstream-Umbau); der Riegel zieht mit.
-import { CH_BASISKARTEN_VERFUEGBAR } from '@/lib/ch/kontext/basiskarten';
-
 export async function addDataSourceLayer(
   Cesium: typeof import('cesium'),
   viewer: InstanceType<typeof import('cesium').Viewer>,
   dataSource: string,
   ionToken: string,
   lifetime: CesiumViewerLifetime,
+  onOsmFailure: () => void,
 ): Promise<InstanceType<typeof import('cesium').Cesium3DTileset> | null> {
   // Trassia (V-WELT-FIX): die zweite Haelfte des fail-closed-Riegels. Ohne
   // diese Zeile liefe der `default`-Zweig unten in
@@ -55,6 +65,7 @@ export async function addDataSourceLayer(
           tileset.destroy();
           return null;
         }
+        watchOsmFailures(tileset, lifetime, onOsmFailure);
         viewer.scene.primitives.add(tileset);
         return tileset;
       }

@@ -1,0 +1,157 @@
+diff --git a/apps/viewer/src/components/viewer/ViewportOverlays.tsx b/apps/viewer/src/components/viewer/ViewportOverlays.tsx
+index ea0250e577c4535f18499075baf17e4857d279d4..0884df03bfee0c8b817e9dc92f494653807c3e7b 100644
+--- a/apps/viewer/src/components/viewer/ViewportOverlays.tsx
++++ b/apps/viewer/src/components/viewer/ViewportOverlays.tsx
+@@ -39,6 +39,7 @@ import { ViewportLoadErrorCard } from './ViewportLoadErrorCard';
+ import { SectionParkedChip } from './tools/SectionParkedChip';
+ import { MeasurementsVisibilityChip } from './tools/MeasurementsVisibilityChip';
+ import { BrandMark } from './BrandMark';
++import { chVollmodus } from '@/lib/ch/modus';
+ 
+ /** The scale-bar readout for a 96 px bar spanning `worldSize` metres. */
+ function formatScale(worldSize: number): string {
+@@ -269,8 +270,8 @@ export function ViewportOverlays({
+       )}
+ 
+       {/* The mark on the loaded phone shell, which has no ribbon to carry it: the view's
+-          one red. The empty start screen draws its own (ViewportWelcome). */}
+-      {isMobile && <div aria-hidden className="pointer-events-none absolute left-4 z-(--z-hud)" style={{ top: VIEW_CUBE_TOP }}><BrandMark className="h-6 w-auto" /></div>}
++          one red. The empty start screen draws its own (ViewportWelcome). Trassia: nur im Vollmodus. */}
++      {isMobile && chVollmodus() && <div aria-hidden className="pointer-events-none absolute left-4 z-(--z-hud)" style={{ top: VIEW_CUBE_TOP }}><BrandMark className="h-6 w-auto" /></div>}
+       {/* ViewCube (top-right): drawn about 110 px across on a desktop and about 72 px on a phone
+           (VIEW_CUBE_PHONE_SIZE_PX), where the viewport is a third as wide; there it has faces only. */}
+       {!hideViewCube && (
+diff --git a/apps/viewer/src/components/viewer/ribbon/RibbonToolbar.tsx b/apps/viewer/src/components/viewer/ribbon/RibbonToolbar.tsx
+index 7772e6261a2d84c10064a27cd742adf76b02ac07..ce06c8db0451d97f5466eac3539738746324876f 100644
+--- a/apps/viewer/src/components/viewer/ribbon/RibbonToolbar.tsx
++++ b/apps/viewer/src/components/viewer/ribbon/RibbonToolbar.tsx
+@@ -97,7 +97,8 @@ export function RibbonToolbar({ onShowShortcuts }: RibbonToolbarProps = {} as Ri
+ 
+       {/* ── Tab strip ── */}
+       <div className="shell-ribbon-strip flex h-8 items-center gap-0.5 px-2">
+-        <BrandWordmark className="mr-2 shrink-0 border-r border-divider pr-3" />
++        {/* Trassia: die Marke des Upstreams nur im Vollmodus. */}
++        {chVollmodus() && <BrandWordmark className="mr-2 shrink-0 border-r border-divider pr-3" />}
+         <TabsList
+           aria-label={t('ribbon.tabsAriaLabel')}
+           className="flex h-full items-end justify-start gap-0.5 rounded-none bg-transparent p-0"
+diff --git a/apps/viewer/src/components/viewer/site-context/WorldContextToggle.tsx b/apps/viewer/src/components/viewer/site-context/WorldContextToggle.tsx
+index 19d1f41f71a2d7dfabb4bd60d17ba7ac501601ae..f28d0c78ecb66071c8bb37e30389bca9cb8254f0 100644
+--- a/apps/viewer/src/components/viewer/site-context/WorldContextToggle.tsx
++++ b/apps/viewer/src/components/viewer/site-context/WorldContextToggle.tsx
+@@ -30,6 +30,8 @@ export function WorldContextToggle({ forBaseMap = false }: { forBaseMap?: boolea
+   const setEnvSkyEnabled = useViewerStore((s) => s.setEnvSkyEnabled);
+ 
+   if (!isFeatureEnabled('privacy.third-party') || !cesiumAvailable) return null;
++  // Trassia: der Knopf verspricht «Fotorealistisch / OSM», beides gibt es hier nicht. «Welt» im Menueband bleibt.
++  if (!CH_BASISKARTEN_VERFUEGBAR && !forBaseMap) return null;
+ 
+   const toggle = () => {
+     const next = !cesiumEnabled;
+diff --git a/apps/viewer/src/components/viewer/site-workspace/SiteWorkspacePanel.test.tsx b/apps/viewer/src/components/viewer/site-workspace/SiteWorkspacePanel.test.tsx
+index 64e1e92f7baf532907a7523a20e967b8886226d8..a4399768332ec2c41192436e9213c8d1080fbef3 100644
+--- a/apps/viewer/src/components/viewer/site-workspace/SiteWorkspacePanel.test.tsx
++++ b/apps/viewer/src/components/viewer/site-workspace/SiteWorkspacePanel.test.tsx
+@@ -29,6 +29,7 @@ import { renderPanelBody } from '@/lib/panels/renderPanelBody';
+ import { EnvironmentPanel } from '@/components/viewer/EnvironmentPanel';
+ import { MapDisplayPanel } from './MapDisplayPanel';
+ import { SiteWorkspacePanel } from './SiteWorkspacePanel';
++import { CH_BASISKARTEN_VERFUEGBAR } from '@/lib/ch/kontext/basiskarten';
+ 
+ const initialState = useViewerStore.getState();
+ 
+@@ -133,6 +134,7 @@ describe('Site workspace navigation', () => {
+     assert.ok(mapTab, 'the map tab is offered');
+     click(mapTab);
+     assert.equal(mapTab.getAttribute('aria-selected'), 'true');
++    if (!CH_BASISKARTEN_VERFUEGBAR) return; // Trassia: Basiskarten gesperrt, keine Auswahl
+     const before = useViewerStore.getState().cesiumDataSource;
+     const other = before === 'osm-buildings' ? 'osmMap' as const : 'osmBuildings' as const;
+     await choose(ui, resolve('viewportLighting.sunSkyPanel.cesium.baseMapAria'), resolve(`viewportLighting.sunSkyPanel.cesium.contextSources.${other}.label`));
+@@ -312,7 +314,9 @@ describe('Site workspace navigation', () => {
+     }
+   });
+ 
+-  it('Environment keeps a shortcut to the base map that moved to Site', async () => {
++  it('Environment keeps a shortcut to the base map that moved to Site', {
++    skip: CH_BASISKARTEN_VERFUEGBAR ? false : 'Trassia: Basiskarten gesperrt',
++  }, async () => {
+     useViewerStore.setState({ cesiumEnabled: true, cesiumAvailable: true });
+     const ui = render(<EnvironmentPanel />);
+     const shortcut = [...ui.querySelectorAll('button')].find(b => b.textContent === 'Base map');
+diff --git a/apps/viewer/src/components/viewer/solar/SolarStudyControls.test.tsx b/apps/viewer/src/components/viewer/solar/SolarStudyControls.test.tsx
+index 66041b5e1f0980c1bc964f24d5a9b6fb6551442f..8a042d6a9e6e244cc797c1c384761a557d24b4c5 100644
+--- a/apps/viewer/src/components/viewer/solar/SolarStudyControls.test.tsx
++++ b/apps/viewer/src/components/viewer/solar/SolarStudyControls.test.tsx
+@@ -19,6 +19,7 @@ import { posthog } from '@/lib/analytics';
+ import { surfaceCommand } from '../surface-command-registry';
+ import { placementFor } from '@/lib/model-placement/state';
+ import { IfcParser } from '@ifc-lite/parser';
++import { CH_BASISKARTEN_VERFUEGBAR } from '@/lib/ch/kontext/basiskarten';
+ 
+ const initial = useViewerStore.getInitialState();
+ 
+@@ -116,7 +117,7 @@ test('the scrubber visits the skipped-hour transition on a short site day', () =
+   assert.ok(button(root, 'Play sweep'));
+ });
+ 
+-test('#13846 hides OSM Buildings and blocks a previously rendered action when third-party access is disabled', () => {
++test('#13846 hides OSM Buildings and blocks a previously rendered action when third-party access is disabled', { skip: CH_BASISKARTEN_VERFUEGBAR ? false : 'Trassia: Basiskarten gesperrt' }, () => {
+   useViewerStore.setState({ solarEnabled: true, solarPlaying: true, cesiumAvailable: true, cesiumEnabled: false });
+   const root = render(<EnvironmentPanel />);
+   const osm = button(root, 'OSM Buildings');
+@@ -133,12 +134,18 @@ test('#13846 hides OSM Buildings and blocks a previously rendered action when th
+   assert.ok(button(root, 'OSM Buildings'));
+ });
+ 
++test('Trassia: ohne freigegebene Basiskarte kein Schalter fuer OSM Buildings', { skip: CH_BASISKARTEN_VERFUEGBAR }, () => {
++  useViewerStore.setState({ solarEnabled: true, cesiumAvailable: true, cesiumEnabled: false });
++  const root = render(<EnvironmentPanel />);
++  assert.ok(![...root.querySelectorAll('button')].some(b => b.textContent?.trim() === 'OSM Buildings'));
++});
++
+ function StudyDriver() {
+   useSolarEnvironment(null);
+   return null;
+ }
+ 
+-test('#13846 leaving OSM exits the placement tool and discards its draft', () => {
++test('#13846 leaving OSM exits the placement tool and discards its draft', { skip: CH_BASISKARTEN_VERFUEGBAR ? false : 'Trassia: Basiskarten gesperrt' }, () => {
+   useViewerStore.setState({
+     solarEnabled: true, cesiumEnabled: true, cesiumAvailable: true, cesiumDataSource: 'osm-buildings',
+     activeTool: 'cesium-placement', cesiumPlacementEditMode: true, cesiumPlacementDraftModelId: 'a',
+diff --git a/apps/viewer/src/components/viewer/solar/SolarStudyControls.tsx b/apps/viewer/src/components/viewer/solar/SolarStudyControls.tsx
+index d4a347de770c3d0f06c6afe0ded6b0f6805e7dea..4e4c553414ef82e1afd367532ef6b359fdadc3da 100644
+--- a/apps/viewer/src/components/viewer/solar/SolarStudyControls.tsx
++++ b/apps/viewer/src/components/viewer/solar/SolarStudyControls.tsx
+@@ -11,6 +11,8 @@ import { setStudyEnabled } from '@/lib/solar-enable';
+ import { isFeatureEnabled, subscribeFeatureSelection } from '@/lib/features';
+ import { toggleWorldContext } from '@/lib/geo/toggle-world';
+ import { useViewerStore } from '@/store';
++// Trassia (V-WELT-FIX): keine der Basiskarten kann unter unserer CSP laden.
++import { CH_BASISKARTEN_VERFUEGBAR } from '@/lib/ch/kontext/basiskarten';
+ import { SolarLocationControls } from './SolarLocationControls';
+ import { SolarTimeControls } from './SolarTimeControls';
+ import { SolarTransport } from './SolarToolbar';
+@@ -141,7 +143,7 @@ function SceneControls({ onReset }: { onReset: () => void }) {
+       }}>
+         {t('viewportLighting.sunSkyPanel.sunStudy.shadowsToggle')}
+       </Button>
+-      {allowed && <Button type="button" variant="toggle" size="segment" className="min-h-7" disabled={!worldAvailable && !osmEnabled} aria-pressed={osmEnabled} onClick={() => {
++      {CH_BASISKARTEN_VERFUEGBAR && allowed && <Button type="button" variant="toggle" size="segment" className="min-h-7" disabled={!worldAvailable && !osmEnabled} aria-pressed={osmEnabled} onClick={() => {
+         if (!isFeatureEnabled('privacy.third-party')) return;
+         const state = useViewerStore.getState();
+         state.setSolarPlaying(false);
+diff --git a/apps/viewer/src/main.tsx b/apps/viewer/src/main.tsx
+index 6dcf38da6e3ce0b26a82a3d56087a7e3a18541fe..3b3ed56345a391bdd70569954bbe5b30bf4d5ca5 100644
+--- a/apps/viewer/src/main.tsx
++++ b/apps/viewer/src/main.tsx
+@@ -26,5 +26,7 @@ import './ch-dichte.css';
+ // Nebeneffekt-Import, tauscht die Icon-Links von index.html einmal beim Start
+ // (Begruendung in overlay/apps/viewer/src/lib/ch/favicon.ts).
+ import './lib/ch/favicon';
++// Trassia (Pin-Bump 19.0.0): schaltet ab, was seinen Dienst unter unserer CSP nicht erreicht.
++import { chBetriebsvorgabe } from './lib/ch/betriebsvorgabe';
+ 
+-mountViewer(document.getElementById('root')!);
++mountViewer(document.getElementById('root')!, { config: chBetriebsvorgabe() });

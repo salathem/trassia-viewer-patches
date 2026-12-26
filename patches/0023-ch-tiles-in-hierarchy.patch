@@ -1,8 +1,8 @@
 diff --git a/apps/viewer/src/components/viewer/HierarchyPanel.tsx b/apps/viewer/src/components/viewer/HierarchyPanel.tsx
-index 374f5ba3a32a93e00a6eb2fb9aef06f582b3a217..aff32baa18d3442b94d47cac5b0b6b8921acfcf0 100644
+index 1a6b2354e392aaa501a4c2868f067007b78dbd82..8472973c6e6402936c31787676d8573aac9402d7 100644
 --- a/apps/viewer/src/components/viewer/HierarchyPanel.tsx
 +++ b/apps/viewer/src/components/viewer/HierarchyPanel.tsx
-@@ -50,6 +50,9 @@ import { applyLevelDisplayMode } from '@/store/levelDisplay';
+@@ -48,6 +48,9 @@ import {
  import { createHierarchyModelsSelector, selectLegacyHierarchyGeometry } from './hierarchy/hierarchy-models-selector';
  import { TOUR_ANCHORS, tourAnchor } from '@/lib/tours/anchors';
  import { useStreamingThrottled } from '@/hooks/useStreamingThrottled';
@@ -12,23 +12,36 @@ index 374f5ba3a32a93e00a6eb2fb9aef06f582b3a217..aff32baa18d3442b94d47cac5b0b6b89
  
  export function HierarchyPanel() {
    const { t } = useTranslation();
-@@ -595,6 +598,8 @@ export function HierarchyPanel() {
- 
-           {/* Models Section */}
-           <div style={{ height: `${(1 - splitRatio) * 100}%` }} className="flex flex-col min-h-0">
-+            {/* Trassia: Kachelsaetze der Mappe, ueber den Modellen. */}
-+            <ChTileLayers />
-             <ModelsSectionHeader count={models.size} />
-             <div ref={modelsRef} role="tree" tabIndex={modelsTreeKeyboard.containerTabIndex} aria-label={t('hierarchy.modelsSection.title')} onKeyDown={modelsTreeKeyboard.onKeyDown} className="flex-1 overflow-auto scrollbar-thin bg-background">
-               <div
-@@ -642,6 +647,10 @@ export function HierarchyPanel() {
-         {groupFilterChips}
-       </div>
- 
-+      {/* Trassia: Kachelsaetze der Mappe — auch in der flachen Ansicht, sonst
-+          verschwaende die Liste, sobald jemand die Gruppierung wechselt. */}
-+      <ChTileLayers />
+@@ -345,6 +348,10 @@ export function HierarchyPanel() {
+         )
+       ) : (
+         <>
++          {/* Trassia: Kachelsaetze der Mappe — auch in der flachen Ansicht, sonst
++              verschwaende die Liste, sobald jemand die Gruppierung wechselt. */}
++          <ChTileLayers />
 +
-       {/* Section Header */}
-       <SectionHeader
-         icon={groupingMode === 'spatial' ? Building2 : groupingMode === 'type' ? Shapes : groupingMode === 'material' ? Palette : groupingMode === 'groups' ? Network : groupingMode === 'presentation-layers' ? Layers3 : FileBox}
+           {/* Level display (Stacked / Solo / Exploded) — only in spatial view with >= 2 storeys. */}
+           {groupingMode === 'spatial' && <StoreyDisplayControls />}
+ 
+diff --git a/apps/viewer/src/components/viewer/hierarchy/HierarchyTreeLayouts.tsx b/apps/viewer/src/components/viewer/hierarchy/HierarchyTreeLayouts.tsx
+index 9ea6a6eb50d34db5747f361074b45d4e39b0116d..6947a576926d1163dbd3a4c61f19d0c4bb830fbc 100644
+--- a/apps/viewer/src/components/viewer/hierarchy/HierarchyTreeLayouts.tsx
++++ b/apps/viewer/src/components/viewer/hierarchy/HierarchyTreeLayouts.tsx
+@@ -25,6 +25,8 @@ import type { GroupSubFilter } from './treeDataBuilder';
+ import type { HierarchySortMode, TreeNode } from './types';
+ import type { SelectionSection } from './useHierarchyActions';
+ import type { UseTreeKeyboardResult } from './useTreeKeyboard';
++// Trassia overlay (Paket V-TILES), siehe HierarchyPanel.tsx.
++import { ChTileLayers } from '../ChTileLayers';
+ 
+ export function HierarchyEmptyView() {
+   const { t } = useTranslation();
+@@ -193,6 +195,8 @@ export function HierarchySplitContent({
+ 
+       {/* Models Section */}
+       <div style={{ height: `${(1 - splitRatio) * 100}%` }} className="flex flex-col min-h-0">
++        {/* Trassia: Kachelsaetze der Mappe, ueber den Modellen. */}
++        <ChTileLayers />
+         <ModelsSectionHeader count={modelsCount} />
+         <div ref={modelsRef} role="tree" tabIndex={modelsTreeKeyboard.containerTabIndex} aria-label={t('common.models')} onKeyDown={modelsTreeKeyboard.onKeyDown} className="flex-1 overflow-auto scrollbar-thin bg-background">
+           <div

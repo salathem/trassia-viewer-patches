@@ -1,0 +1,16 @@
+diff --git a/apps/viewer/src/lib/offline-opfs-boot.ts b/apps/viewer/src/lib/offline-opfs-boot.ts
+index 5e92343c02fab37f7ac2acdc14221a5c1b617cfc..31dbdea58fa3676a2407f326986016c6d736aa18 100644
+--- a/apps/viewer/src/lib/offline-opfs-boot.ts
++++ b/apps/viewer/src/lib/offline-opfs-boot.ts
+@@ -21,5 +21,10 @@ export function startOfflineAndOpfsBoot(): void {
+       console.warn('[OPFS Cache] Reopen prewarm unavailable:', error);
+     });
+   }
+-  registerOfflineServiceWorker();
++  // Trassia (Patch 0112): Offline-Betrieb nur auf ausdruecklichen Wunsch. Der Dienst
++  // wuerde sonst jeden Besucher auf den zuletzt gespeicherten Stand der Startseite
++  // festhalten (Live-Nachweis, Sicherheitskorrekturen) und mit Geltungsbereich `/`
++  // auch die Kartenseite und die CDE auf demselben Ursprung uebernehmen.
++  // `?sw=1` richtet ihn ein, `?sw=0` entfernt ihn wieder.
++  if (new URLSearchParams(window.location.search).has('sw')) registerOfflineServiceWorker();
+ }

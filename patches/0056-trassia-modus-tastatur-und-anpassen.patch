@@ -1,5 +1,5 @@
 diff --git a/apps/viewer/src/hooks/useKeyboardShortcuts.ts b/apps/viewer/src/hooks/useKeyboardShortcuts.ts
-index 3a859d627d12e039f5028c299e008ab54141702f..07eb9a2b2ebd1ce4c807d8ddec53a46b6b6e79af 100644
+index 58a7af63bff709ea6adad61c64d5a61e2a6b2f55..493dfd4d928932171b130234e08d0aa596038b61 100644
 --- a/apps/viewer/src/hooks/useKeyboardShortcuts.ts
 +++ b/apps/viewer/src/hooks/useKeyboardShortcuts.ts
 @@ -5,6 +5,7 @@
@@ -10,7 +10,7 @@ index 3a859d627d12e039f5028c299e008ab54141702f..07eb9a2b2ebd1ce4c807d8ddec53a46b
  import { replayWorkspaceHistory } from '@/lib/model-placement/history';
  import { registerKeyboardCommand, type CommandRun } from '@/lib/commands/dispatcher';
  import type { KeyCommandId } from '@/lib/commands/keyboard-commands';
-@@ -125,7 +126,9 @@ const RUNNERS: readonly [KeyCommandId, CommandRun][] = [
+@@ -132,7 +133,9 @@ const RUNNERS: readonly [KeyCommandId, CommandRun][] = [
      const panel = workspacePanelForShortcutCode(event.code);
      // A panel the host switched off leaves its Alt+digit to the browser.
      if (!panel || !isPanelAvailable(panel)) return false;
@@ -21,3 +21,15 @@ index 3a859d627d12e039f5028c299e008ab54141702f..07eb9a2b2ebd1ce4c807d8ddec53a46b
    }],
    ['ui.toggleSidebar', () => { useViewerStore.getState().cycleSidebarMode(); }],
    ['edit.toggleEditMode', () => { useViewerStore.getState().toggleEditEnabled(); }],
+diff --git a/apps/viewer/src/lib/features/gates.test.tsx b/apps/viewer/src/lib/features/gates.test.tsx
+index be52ff0a11c7b14e5e38eacdc0bf2bfc71f17228..35181ee1f74decd1f3a08aa328df984d14266ae2 100644
+--- a/apps/viewer/src/lib/features/gates.test.tsx
++++ b/apps/viewer/src/lib/features/gates.test.tsx
+@@ -13,6 +13,7 @@
+  */
+ 
+ import '@/test/setup-dom.js';
++import '@/lib/ch/test-vollmodus'; // Trassia: prueft den unveraenderten Upstream (?voll=1)
+ import { afterEach, describe, it } from 'node:test';
+ import assert from 'node:assert/strict';
+ import { act } from 'react';

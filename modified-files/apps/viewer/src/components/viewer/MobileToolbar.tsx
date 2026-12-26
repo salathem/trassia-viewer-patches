@@ -28,10 +28,11 @@ import {
   DropdownMenuCheckboxItem,
   DropdownMenuLabel,
 } from '@/components/ui/dropdown-menu';
-import { selectActiveLoadProgress } from '@/store/slices/loadingSlice';
+import { bindLoadRecovery } from '@/hooks/loadRecoveryActions';
+import { selectActiveLoadProgress, selectLoadCanceller } from '@/store/slices/loadingSlice';
 import { useViewerStore } from '@/store';
 import { cn } from '@/lib/utils';
-import { useTranslation } from '@/i18n';
+import { formatLocaleNumber, useTranslation } from '@/i18n';
 import { useFileCommands } from './toolbar/useFileCommands';
 import { useExportRunner } from './useExportRunner';
 import { buildExportCommands } from './commandPaletteExports';
@@ -40,6 +41,7 @@ import { runSurfaceCommand, trackCommandExecution } from './surface-command-run'
 import { isSurfaceCommandAvailable } from './surface-command-features';
 import { ActivityTrayDialog } from './activity/ActivityTray';
 import type { MobileCommandPlacement } from '@/lib/layout/form-factor';
+import { chPhaseText } from '@/lib/ch/ladephase';
 
 /** A phone target (#8802): the 36px face stays, and an invisible 4px
  * extension on every side makes the hit area 44x44. The 4px margins keep
@@ -64,7 +66,7 @@ export function MobileToolbar({ placement = 'bottom-bar', style }: {
   /** The shell places the bar on its grid (`gridArea`). */
   style?: CSSProperties;
 }) {
-  const { t } = useTranslation();
+  const { t, locale } = useTranslation();
   const rail = placement === 'side-rail';
   // Neighbouring hit areas meet edge to edge along the bar's axis.
   const target = cn(PHONE_TARGET, rail ? 'my-1' : 'mx-1');
@@ -75,8 +77,12 @@ export function MobileToolbar({ placement = 'bottom-bar', style }: {
   const [activityOpen, setActivityOpen] = useState(false);
   const fileCommands = useFileCommands();
   const loading = useViewerStore(state => state.loading);
+  const canceller = useViewerStore(selectLoadCanceller);
   const activeProgress = useViewerStore(selectActiveLoadProgress);
   const loadPercent = Math.round(activeProgress?.percent ?? 0);
+  const percentLabel = loading && activeProgress && !activeProgress.indeterminate
+    ? formatLocaleNumber(locale, loadPercent / 100, { style: 'percent' })
+    : null;
 
   const { hasModelsLoaded } = fileCommands;
   const activeTool = useViewerStore((state) => state.activeTool);
@@ -100,7 +106,10 @@ export function MobileToolbar({ placement = 'bottom-bar', style }: {
   const runMobile = (command: SurfaceCommandDefinition) => runSurfaceCommand(command, { surface: 'mobile' });
   const openFile = mobileCommand('file:open');
   const addModel = mobileCommand('file:add-model');
-  const OpenFileIcon = mobileIcon(openFile);
+  const cancelLoad = mobileCommand('file:cancel-load');
+  const recovery = loading && canceller ? bindLoadRecovery() : null;
+  const fileAction = recovery ? cancelLoad : openFile;
+  const FileIcon = mobileIcon(fileAction);
   const AddModelIcon = mobileIcon(addModel);
   // Commands a host switched off (`lib/features`) are left out, not disabled.
   const toolButtons = (['tool:select', 'tool:measure', 'tool:section'] as const)
@@ -125,24 +134,25 @@ export function MobileToolbar({ placement = 'bottom-bar', style }: {
   };
 
   return (
-    <div data-command-surface="mobile" data-command-placement={placement} style={style} className={cn(BAR_CLASS[placement], 'bg-white border-border relative z-50')}>
+    <div data-command-surface="mobile" data-command-placement={placement} style={style} className={cn(BAR_CLASS[placement], 'bg-panel border-border relative z-50')}>
       {fileCommands.fileInputs}
 
       {/* Open File */}
-      {isSurfaceCommandAvailable(openFile) && <Button
+      {isSurfaceCommandAvailable(fileAction) && <Button
         variant="ghost"
         size="icon-sm"
-        className={target}
-        data-command-id={openFile.id}
-        onClick={() => runSurfaceCommand(openFile, { surface: 'mobile', openFiles: fileCommands.handleOpenClick })}
-        disabled={loading}
-        aria-label={mobileLabel(openFile)}
+        className={cn(target, percentLabel && 'flex-col gap-0')}
+        data-command-id={fileAction.id}
+        onClick={() => runSurfaceCommand(fileAction, { surface: 'mobile', openFiles: fileCommands.handleOpenClick, loadRecovery: recovery ?? undefined })}
+        disabled={loading && !recovery}
+        aria-label={loading && !recovery ? t('viewportLighting.mobileToolbar.loadingLabel') : mobileLabel(fileAction)}
       >
-        {loading ? (
+        {loading && !recovery ? (
           <Spinner size="md" />
         ) : (
-          <OpenFileIcon className="h-4 w-4" />
+          <FileIcon className="h-4 w-4" />
         )}
+        {percentLabel && <span aria-hidden="true" className="text-2xs leading-none tabular-nums">{percentLabel}</span>}
       </Button>}
 
       <ChDxfWorldMenuButton compact />
@@ -207,7 +217,7 @@ export function MobileToolbar({ placement = 'bottom-bar', style }: {
         <progress
           data-mobile-load-progress
           aria-label={t('viewportLighting.mobileToolbar.loadingLabel')}
-          aria-valuetext={activeProgress.indeterminate ? activeProgress.phase : `${activeProgress.phase} · ${loadPercent}%`}
+          aria-valuetext={activeProgress.indeterminate ? chPhaseText(activeProgress.phase) : `${chPhaseText(activeProgress.phase)} · ${percentLabel}`}
           max={100}
           value={activeProgress.indeterminate ? undefined : loadPercent}
           className={cn(

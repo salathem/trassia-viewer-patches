@@ -1,17 +1,17 @@
 diff --git a/apps/viewer/src/i18n/en.ts b/apps/viewer/src/i18n/en.ts
-index c5d94205676a4c57dc7bd29bcd8f675e5d283c07..50306d6f71d1aa30bab23d26652e8419ece82412 100644
+index a883fbad9a734758667f0ea083b248b942b322df..6fd1e7130afbcf0e7bae6370c9fcb96f108e31f8 100644
 --- a/apps/viewer/src/i18n/en.ts
 +++ b/apps/viewer/src/i18n/en.ts
-@@ -170,6 +170,7 @@ import { zonesPanelEn } from './catalogues/zones-panel.en';
+@@ -78,6 +78,7 @@ import { siteLayersEn } from './catalogues/site-layers.en';
  
  /** English is assembled from feature catalogues so no locale becomes a monolith. */
  export const en = {
 +  'trassia.panel.laengsschnitt': 'Longitudinal profile',
    'trassia.panel.kubatur': 'Cut and fill',
    'trassia.panel.drape': 'Terrain drape',
-   ...influxEn,
+   ...solarReviewEn,
 diff --git a/apps/viewer/src/lib/agent-tools/operations/coverage-audit.ts b/apps/viewer/src/lib/agent-tools/operations/coverage-audit.ts
-index e4187bf82a46ee42c1b10078f52a4c9eb4306c28..2f8d882523117c9c01c29bccfa93a4bcf7cb074d 100644
+index ad1e976c7a49ec2c2757ed3b7a7b4e390cc29878..a447856e12b8234ea8344240e94562e60e3ee3d7 100644
 --- a/apps/viewer/src/lib/agent-tools/operations/coverage-audit.ts
 +++ b/apps/viewer/src/lib/agent-tools/operations/coverage-audit.ts
 @@ -9,6 +9,7 @@ export type AuditFamily = 'core' | 'authoring' | 'clash' | 'analytics' | 'appear
@@ -23,66 +23,66 @@ index e4187bf82a46ee42c1b10078f52a4c9eb4306c28..2f8d882523117c9c01c29bccfa93a4bc
    model: ['authoring'], placement: ['authoring'], changes: ['authoring', 'core'], changeSets: ['authoring'],
    clash: ['clash'], validation: ['authoring'], idsStudio: ['authoring'], compare: ['coordination'], bcf: ['coordination'],
 diff --git a/apps/viewer/src/lib/panels/availability.ts b/apps/viewer/src/lib/panels/availability.ts
-index 7ae5e5a0d0ff4e8a3d8138f3a983d20ea026feb9..91f8ba2d8e54da3618068f09e86deb9c6b7c4205 100644
+index 41cd4f28c5ea210129f9b45c6854be04f14c2c80..35b02799d6a757276a6d2d715c66f23940482455 100644
 --- a/apps/viewer/src/lib/panels/availability.ts
 +++ b/apps/viewer/src/lib/panels/availability.ts
 @@ -21,7 +21,7 @@ import { isCollabEnabled } from '@/lib/collab/config';
  import { isFeatureEnabled, type FeatureId } from '@/lib/features';
  import type { WorkspacePanelId } from './registry';
  
--export const PANEL_FEATURE: Readonly<Record<Exclude<WorkspacePanelId, 'drape' | 'kubatur' | 'hierarchy' | 'properties'>, FeatureId>> = {
-+export const PANEL_FEATURE: Readonly<Record<Exclude<WorkspacePanelId, 'drape' | 'kubatur' | 'laengsschnitt' | 'hierarchy' | 'properties'>, FeatureId>> = {
+-export const PANEL_FEATURE: Readonly<Record<Exclude<WorkspacePanelId, 'drape' | 'kubatur' | 'hierarchy' | 'properties' | 'site'>, FeatureId>> = {
++export const PANEL_FEATURE: Readonly<Record<Exclude<WorkspacePanelId, 'drape' | 'kubatur' | 'laengsschnitt' | 'hierarchy' | 'properties' | 'site'>, FeatureId>> = {
    sources: 'files.sources',
    measurements: 'tools.measure',
    lens: 'view.lens',
 diff --git a/apps/viewer/src/lib/panels/registry.ts b/apps/viewer/src/lib/panels/registry.ts
-index e06acf9fd985956a11dd279c285fc68f4151c1dc..6442ad4cd3b2312b33c0b0b30e4eb2fea88bccb8 100644
+index ffe95ee2ebb4213bd9d026b773d524d54d03b5ed..048348d2c5e2bc0d6213937846c90e247f55bf3b 100644
 --- a/apps/viewer/src/lib/panels/registry.ts
 +++ b/apps/viewer/src/lib/panels/registry.ts
 @@ -21,7 +21,7 @@
  // the viewer-embed bundle too, which has no unplugin-icons resolver for the
  // `~icons/viewer/*` virtual modules (#6315 broke that build).
- import { BarChart3, Bot, Box, CalendarRange, ChartLine, ClipboardCheck, ClipboardPen, Cloud, Coins, Crosshair, DraftingCompass, FileText, FileWarning, GitBranch, GitCompareArrows, History, Info, Link2, Layers as LayersIcon, ListChecks, ListTree, MessageSquare, Move3d, Paintbrush, Palette, PencilRuler, Presentation, Puzzle, Ruler, Scan, Sun, Table2, Terminal, type LucideIcon, Users, Workflow } from 'lucide-react';
+ import { BarChart3, Bot, Box, CalendarRange, ChartLine, ClipboardCheck, ClipboardPen, Cloud, Coins, Crosshair, DraftingCompass, FileText, FileWarning, GitBranch, GitCompareArrows, Globe, History, Info, Leaf, Link2, Layers as LayersIcon, ListChecks, ListTree, MessageSquare, Move3d, Paintbrush, Palette, PencilRuler, Presentation, Puzzle, Ruler, Scan, Sun, SunDim, Table2, Terminal, type LucideIcon, Users, Workflow } from 'lucide-react';
 -import { Mountain } from 'lucide-react';
 +import { Mountain, ChartSpline } from 'lucide-react';
  import type { TranslationKey } from '@/i18n';
+ import { RenderPanelIcon } from '@/components/viewer/render-panel-icon';
  
- /** Every panel reachable from the unified sidebar rail. `properties` is the
-@@ -66,6 +66,7 @@ export type WorkspacePanelId =
+@@ -69,6 +69,7 @@ export type WorkspacePanelId =
    | 'idsStudio'
    | 'drape'
    | 'kubatur'
 +  | 'laengsschnitt'
-   | 'influx';
- 
- /** Shared task grouping for the rail, ribbon panel browser, and palette commands (#5873). */
-@@ -219,6 +220,7 @@ export const WORKSPACE_PANELS: readonly WorkspacePanelDef[] = [
+   | 'influx'
+   | 'lca'
+   | 'site';
+@@ -240,6 +241,7 @@ export const WORKSPACE_PANELS: readonly WorkspacePanelDef[] = [
    { id: 'idsStudio', titleKey: 'idsStudio.title', Icon: ClipboardPen, group: 'check', region: 'side', prefersWide: true },
    { id: 'drape', titleKey: 'trassia.panel.drape', Icon: Mountain, group: 'author', region: 'side' },
    { id: 'kubatur', titleKey: 'trassia.panel.kubatur', Icon: Ruler, group: 'quantify', region: 'side' },
 +  { id: 'laengsschnitt', titleKey: 'trassia.panel.laengsschnitt', Icon: ChartSpline, group: 'author', region: 'side', prefersWide: true },
- ];
- 
- /** How a panel opened on an empty viewer offers a way to a model
+   { id: 'render', titleKey: 'ribbon.view.render', Icon: RenderPanelIcon, group: 'publish', region: 'side' },
+   // Life cycle assessment of the loaded models' materials (#13356). APPENDED (no Alt shortcut).
+   { id: 'lca', titleKey: 'lcaPanel.title', Icon: Leaf, group: 'quantify', region: 'side', prefersWide: true },
 diff --git a/apps/viewer/src/lib/panels/renderPanelBody.tsx b/apps/viewer/src/lib/panels/renderPanelBody.tsx
-index 26f5a8a822b7c98c8df96e6b94ebc74515d91c6b..015aad07c5b4f77a26e11eb06e3b5d35f724fb98 100644
+index eebb818eabb6f9fd2ee6e7114434d524921fa635..b45ab02e61475367e2a7954618832ca5156d00b5 100644
 --- a/apps/viewer/src/lib/panels/renderPanelBody.tsx
 +++ b/apps/viewer/src/lib/panels/renderPanelBody.tsx
-@@ -43,6 +43,9 @@ import { loadIdsStudioRuntime } from '@/lib/ids-studio/runtime-loader';
+@@ -45,6 +45,9 @@ import { loadIdsStudioRuntime } from '@/lib/ids-studio/runtime-loader';
  import { ChDrapePanel } from '@/components/viewer/ChDrapePanel';
  // Trassia overlay (not upstream) — Paket V-KUBATUR, siehe ChKubaturPanel.tsx.
  import { ChKubaturPanel } from '@/components/viewer/ChKubaturPanel';
 +// Trassia overlay (not upstream) — Paket V-LAENGSSCHNITT, siehe
 +// ChLaengsschnittPanel.tsx.
 +import { ChLaengsschnittPanel } from '@/components/viewer/ChLaengsschnittPanel';
+ import { lazyViewerRuntimeChunk } from '@/sdk/lazy-viewer-runtime';
+ import { ensureMutationAuthoringRuntime } from '@/store/slices/mutationSlice.entry';
  import { useViewerStore } from '@/store';
- // Lazy: the Layers panel pulls in @ifc-lite/merge (engine + blake3); a
- // dynamic chunk keeps it out of the initial bundle until first opened.
-@@ -221,6 +224,7 @@ function panelBody(id: WorkspacePanelId, onClose: () => void): ReactNode {
+@@ -252,6 +255,7 @@ function panelBody(id: WorkspacePanelId, onClose: () => void): ReactNode {
      case 'idsStudio': return <IdsStudioPanelBody />;
      case 'drape': return <ChDrapePanel onClose={onClose} />;
      case 'kubatur': return <ChKubaturPanel onClose={onClose} />;
 +    case 'laengsschnitt': return <ChLaengsschnittPanel onClose={onClose} />;
-     case 'changeSets': return <ChangeSetPanel onClose={onClose} />;
+     case 'changeSets': return <DeferredPanel id="changeSets" onClose={onClose} load={loadChangeSetPanel} />;
    }
  }

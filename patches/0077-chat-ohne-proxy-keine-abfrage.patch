@@ -1,10 +1,10 @@
 diff --git a/apps/viewer/src/components/viewer/ChatPanel.tsx b/apps/viewer/src/components/viewer/ChatPanel.tsx
-index 45d87f6e81cbce854cc9c51d5eef3330c5eeb670..30ea5985c6fd030a139e534a24135f6fdf0b206a 100644
+index 44671f8c1ee10d5363c11836fdaa3a8182e189d7..db36ad4c5678a4774bbe9691031706b4f04c1311 100644
 --- a/apps/viewer/src/components/viewer/ChatPanel.tsx
 +++ b/apps/viewer/src/components/viewer/ChatPanel.tsx
-@@ -306,6 +306,10 @@ export function ChatPanel({ onClose }: ChatPanelProps) {
+@@ -130,6 +130,10 @@ export function ChatPanel({ onClose }: ChatPanelProps) {
+   }, []);
  
-   // Keep usage meter hydrated even before first prompt and refresh periodically.
    useEffect(() => {
 +    // Trassia (TODO 22): ohne eigenen LLM-Proxy gibt es keinen /api/chat — der
 +    // Server antwortet dort absichtlich 404, und die Abfrage alle paar Sekunden
@@ -12,4 +12,4 @@ index 45d87f6e81cbce854cc9c51d5eef3330c5eeb670..30ea5985c6fd030a139e534a24135f6f
 +    if (!import.meta.env.VITE_LLM_PROXY_URL && !import.meta.env.DEV) return;
      let cancelled = false;
      const refreshUsage = async () => {
-       const snapshot = await fetchUsageSnapshot(PROXY_URL);
+       const snapshot = await fetchUsageSnapshot(LLM_PROXY_URL);

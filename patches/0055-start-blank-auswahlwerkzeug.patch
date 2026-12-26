@@ -1,16 +1,16 @@
 diff --git a/apps/viewer/src/hooks/startBlankModel.ts b/apps/viewer/src/hooks/startBlankModel.ts
-index e501e4782068ec4ed3332d1e171b200e817c2811..933281d42d93f5ecdc389da3cdcadda85f9ecca1 100644
+index 490c1230b80439ce57cff342a756ff9331b1fdf9..3d9b24bea47eaadb37ebd1716949d12d256066e4 100644
 --- a/apps/viewer/src/hooks/startBlankModel.ts
 +++ b/apps/viewer/src/hooks/startBlankModel.ts
-@@ -11,6 +11,7 @@ import type { TranslationKey } from '@/i18n';
+@@ -10,6 +10,7 @@ import { getWebGPUStatus } from './useWebGPU';
+ import type { useIfcLoader } from './useIfcLoader';
+ import type { TranslationKey } from '@/i18n';
  import { resolve } from '@/i18n/registry';
- import { createBlankIfcFile } from '@/utils/createBlankIfc';
- import { launchModelCommand } from '@/lib/commands/modeling/keys-workspace';
 +import { chVollmodus } from '@/lib/ch/modus';
  
  export function blankModelUnavailable(s: ViewerState = useViewerStore.getState()): TranslationKey | null {
    if (!s.canCollabEdit()) return 'commandPalette.availability.editor';
-@@ -33,5 +34,5 @@ export async function startBlankModel(loadFile: ReturnType<typeof useIfcLoader>[
+@@ -38,5 +39,5 @@ export async function startBlankModel(loadFile: ReturnType<typeof useIfcLoader>[
    const state = useViewerStore.getState();
    if (!isCurrent() || state.loading || !state.canCollabEdit()
      || state.activeModelId !== modelId || state.models.get(modelId)?.loadState !== 'complete') return;

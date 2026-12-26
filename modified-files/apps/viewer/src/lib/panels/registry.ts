@@ -20,10 +20,11 @@
 // lucide only, never `@/icons`: the store imports this module, so it sits in
 // the viewer-embed bundle too, which has no unplugin-icons resolver for the
 // `~icons/viewer/*` virtual modules (#6315 broke that build).
-import { BarChart3, Bot, Box, CalendarRange, ChartLine, ClipboardCheck, ClipboardPen, Cloud, Coins, Crosshair, DraftingCompass, FileText, FileWarning, GitBranch, GitCompareArrows, History, Info, Link2, Layers as LayersIcon, ListChecks, ListTree, MessageSquare, Move3d, Paintbrush, Palette, PencilRuler, Presentation, Puzzle, Ruler, Scan, Sun, Table2, Terminal, type LucideIcon, Users, Workflow } from 'lucide-react';
+import { BarChart3, Bot, Box, CalendarRange, ChartLine, ClipboardCheck, ClipboardPen, Cloud, Coins, Crosshair, DraftingCompass, FileText, FileWarning, GitBranch, GitCompareArrows, Globe, History, Info, Leaf, Link2, Layers as LayersIcon, ListChecks, ListTree, MessageSquare, Move3d, Paintbrush, Palette, PencilRuler, Presentation, Puzzle, Ruler, Scan, Sun, SunDim, Table2, Terminal, type LucideIcon, Users, Workflow } from 'lucide-react';
 import { chEntwurfAktiv } from '@/lib/ch/entwurf/entwurf-flag';
 import { Mountain, ChartSpline, Route, ArrowUpDown } from 'lucide-react';
 import type { TranslationKey } from '@/i18n';
+import { RenderPanelIcon } from '@/components/viewer/render-panel-icon';
 
 /** Every panel reachable from the unified sidebar rail. `properties` is the
  *  Properties panel (the right pane's default fallback). Each panel opens in
@@ -52,7 +53,9 @@ export type WorkspacePanelId =
   | 'flow'
   | 'document'
   | 'cost'
+  | 'solarAnalysis'
   | 'environment'
+  | 'render'
   | 'drawing'
   | 'pointclouds'
   | 'measurements'
@@ -69,19 +72,33 @@ export type WorkspacePanelId =
   | 'kubatur'
   | 'laengsschnitt'
   | 'entwurf'
-  | 'influx';
+  | 'influx'
+  | 'lca'
+  | 'site';
 
 /** Shared task grouping for the rail, ribbon panel browser, and palette commands (#5873). */
-export type PanelGroup = 'coordinate' | 'check' | 'quantify' | 'automate' | 'site' | 'author';
+export type PanelGroup = 'coordinate' | 'check' | 'quantify' | 'publish' | 'site' | 'author' | 'automate';
 
 export const PANEL_GROUPS = [
-  { id: 'coordinate', labelKey: 'shellChrome.panelGroups.coordinate', descriptionKey: 'shellChrome.panelGroups.coordinateDescription' },
-  { id: 'check', labelKey: 'shellChrome.panelGroups.check', descriptionKey: 'shellChrome.panelGroups.checkDescription' },
+  { id: 'coordinate', labelKey: 'shellChrome.panelGroups.coordinate', descriptionKey: 'shellChrome.panelGroups.coordinateSummary' },
+  { id: 'check', labelKey: 'shellChrome.panelGroups.check', descriptionKey: 'shellChrome.panelGroups.checkSummary' },
   { id: 'quantify', labelKey: 'shellChrome.panelGroups.quantify', descriptionKey: 'shellChrome.panelGroups.quantifyDescription' },
-  { id: 'automate', labelKey: 'shellChrome.panelGroups.automate', descriptionKey: 'shellChrome.panelGroups.automateDescription' },
-  { id: 'site', labelKey: 'shellChrome.panelGroups.site', descriptionKey: 'shellChrome.panelGroups.siteDescription' },
+  { id: 'publish', labelKey: 'shellChrome.panelGroups.publish', descriptionKey: 'shellChrome.panelGroups.publishDescription' },
+  { id: 'site', labelKey: 'shellChrome.panelGroups.site', descriptionKey: 'shellChrome.panelGroups.siteSummary' },
   { id: 'author', labelKey: 'shellChrome.panelGroups.author', descriptionKey: 'shellChrome.panelGroups.authorDescription' },
+  { id: 'automate', labelKey: 'shellChrome.panelGroups.automate', descriptionKey: 'shellChrome.panelGroups.automateDescription' },
 ] as const satisfies readonly { id: PanelGroup; labelKey: TranslationKey; descriptionKey: TranslationKey }[];
+
+/** Everyday panels pinned by default on the desktop activity rail, keeping core
+ *  inspection, triage, issues, lists, and measurement one click away. */
+export const CURATED_RAIL_IDS: readonly WorkspacePanelId[] = [
+  'hierarchy',
+  'properties',
+  'review',
+  'bcf',
+  'lists',
+  'measurements',
+];
 
 export function panelGroupDefinition(id: PanelGroup): (typeof PANEL_GROUPS)[number] {
   const definition = PANEL_GROUPS.find((group) => group.id === id);
@@ -137,22 +154,22 @@ export const WORKSPACE_PANELS: readonly WorkspacePanelDef[] = [
   // IFCX layer stack + per-layer diff (#1717). APPENDED so the frozen
   // Alt+1..0 mapping stays intact (no Alt shortcut). The activity bar only
   // surfaces it while a federated layer stack is loaded.
-  { id: 'layers', titleKey: 'workspacePanels.panel.layers', Icon: LayersIcon, group: 'check', region: 'side' },
+  { id: 'layers', titleKey: 'workspacePanels.panel.layers', Icon: LayersIcon, group: 'coordinate', region: 'side' },
   // Location zones (construction sections / takt areas, #1810). APPENDED so
   // the frozen Alt+1..0 mapping stays intact (no Alt shortcut).
-  { id: 'zones', titleKey: 'zonesPanel.header.title', Icon: Box, group: 'coordinate', region: 'side' },
+  { id: 'zones', titleKey: 'zonesPanel.header.title', Icon: Box, group: 'quantify', region: 'side' },
   // Flag-free like 'zones' above (#1869 precedent) — no dedicated
   // `loadReportPanelVisible` boolean; `openWorkspacePanel`'s generic
   // non-SIDEBAR_PANEL_FLAGS branch adopts it directly (issue #3927).
   { id: 'loadReport', titleKey: 'loadReportPanel.title', Icon: FileWarning, group: 'check', region: 'side' },
-  { id: 'appearance', titleKey: 'appearance.panelView.heading', Icon: Paintbrush, group: 'site', region: 'side' },
+  { id: 'appearance', titleKey: 'appearance.panelView.heading', Icon: Paintbrush, group: 'publish', region: 'side' },
   // Charts bound to the model, bidirectional with the 3D view (#3944). Bottom
   // strip like Lists / Schedule; the table in `bottom-panels.ts` carries it.
   { id: 'charts', titleKey: 'workspacePanels.bottom.charts', Icon: BarChart3, group: 'quantify', region: 'bottom', prefersWide: true },
   // Node-graph editor over the SDK (#5167): the same `*.flow.json` the CLI runs. Bottom strip, table-driven like Charts.
   { id: 'flow', titleKey: 'flowPanel.title', Icon: Workflow, group: 'automate', region: 'bottom', prefersWide: true },
   // A free-form page over the model — text with bindings, logos, charts, BCF topics — printed to PDF (#4594).
-  { id: 'document', titleKey: 'workspacePanels.bottom.document', Icon: FileText, group: 'site', region: 'bottom', prefersWide: true },
+  { id: 'document', titleKey: 'workspacePanels.bottom.document', Icon: FileText, group: 'publish', region: 'bottom', prefersWide: true },
   // Read-only IFC 5D cost inspector: schedule/item tree + detail (#4858). APPENDED
   // so the frozen Alt+1..0 mapping stays intact (no Alt shortcut). Flag-free
   // like 'zones'/'loadReport' above (#1869 precedent) — docks in the right
@@ -163,11 +180,12 @@ export const WORKSPACE_PANELS: readonly WorkspacePanelDef[] = [
   // APPENDED so the frozen Alt+1..0 mapping stays intact (no Alt shortcut).
   // Flag-free like 'zones'/'loadReport'/'cost' above (#1869 precedent) —
   // docks in the right pane, no dedicated envPanelOpen visibility flag.
+  { id: 'solarAnalysis', titleKey: 'solarAnalysis.title', Icon: SunDim, group: 'site', region: 'side', prefersWide: true },
   { id: 'environment', titleKey: 'viewportLighting.sunSkyPanel.header.title', Icon: Sun, group: 'site', region: 'side' },
   // The 2D drawing of the current section (#5493): docks in the bottom strip
   // instead of floating over the 3D view, so it can float or pop out like any
   // other panel. APPENDED (no Alt shortcut); its runtime is DrawingRuntimeHost.
-  { id: 'drawing', titleKey: 'section2d.heading', Icon: PencilRuler, group: 'site', region: 'bottom', prefersWide: true },
+  { id: 'drawing', titleKey: 'section2d.heading', Icon: PencilRuler, group: 'publish', region: 'bottom', prefersWide: true },
   // Point cloud rendering controls + BIM<->scan deviation heatmap (#5507).
   // Replaces the floating `PointCloudPanel` card that used to sit at
   // `bottom-4 left-4`, colliding with the axis/scale cluster there. Flag-free
@@ -190,7 +208,10 @@ export const WORKSPACE_PANELS: readonly WorkspacePanelDef[] = [
   // (#1869 precedent) — driven by `repositionOpen` / `cesiumPlacementEditMode`,
   // no dedicated visibility boolean. APPENDED so the frozen Alt+1..0 mapping
   // stays intact (no Alt shortcut). The gizmos stay scene overlays.
-  { id: 'placement', titleKey: 'placementPanel.title', Icon: Move3d, group: 'coordinate', region: 'side' },
+  { id: 'placement', titleKey: 'placementPanel.title', Icon: Move3d, group: 'site', region: 'side' },
+  // One entry point for model location, placement, nearby context and its
+  // display environment. Appended to preserve the shipped Alt+digit mapping.
+  { id: 'site', titleKey: 'ribbon.view.siteGroup', Icon: Globe, group: 'site', region: 'side', prefersWide: true },
   // A filmstrip of saved basket views (#5508). Replaces `BasketPresentationDock`,
   // which drew an always-on "Presentation 0" pill at the viewport's
   // bottom-center even with an empty basket, and opened as its own
@@ -199,11 +220,11 @@ export const WORKSPACE_PANELS: readonly WorkspacePanelDef[] = [
   // `basketPresentationVisible` (`lib/panels/bottom-panels.ts`), unchanged
   // from the floating dock so saved views and their transitions are
   // unaffected. APPENDED so the frozen Alt+1..0 mapping stays intact (no Alt
-  // shortcut). Entry points: the status bar and the ribbon's Present button.
-  { id: 'presentation', titleKey: 'workspacePanels.panel.presentation', Icon: Presentation, group: 'site', region: 'bottom', prefersWide: true },
+  // shortcut). Entry points: View -> Presentation and the rail Panels directory.
+  { id: 'presentation', titleKey: 'workspacePanels.panel.presentation', Icon: Presentation, group: 'publish', region: 'bottom', prefersWide: true },
   // Active model edits and their undoable operations (#5902). Appended so
   // existing Alt+digit panel shortcuts remain stable.
-  { id: 'changes', titleKey: 'changesPanel.title', Icon: History, group: 'check', region: 'side' },
+  { id: 'changes', titleKey: 'changesPanel.title', Icon: History, group: 'author', region: 'side' },
   // The Model workspace's inspector (#6232 M2): shown on entry, the previous
   // panel restored on exit (`authoringSessionSidebar.ts`). Flag-free like
   // 'changes' / 'zones' (#1869 precedent). APPENDED (no Alt shortcut).
@@ -224,6 +245,9 @@ export const WORKSPACE_PANELS: readonly WorkspacePanelDef[] = [
   { id: 'kubatur', titleKey: 'trassia.panel.kubatur', Icon: ArrowUpDown, group: 'quantify', region: 'side' },
   { id: 'laengsschnitt', titleKey: 'trassia.panel.laengsschnitt', Icon: ChartSpline, group: 'author', region: 'side', prefersWide: true },
   ...(chEntwurfAktiv() ? [{ id: 'entwurf' as const, titleKey: 'trassia.panel.entwurf' as const, Icon: Route, group: 'author' as const, region: 'side' as const, prefersWide: true }] : []),
+  { id: 'render', titleKey: 'ribbon.view.render', Icon: RenderPanelIcon, group: 'publish', region: 'side' },
+  // Life cycle assessment of the loaded models' materials (#13356). APPENDED (no Alt shortcut).
+  { id: 'lca', titleKey: 'lcaPanel.title', Icon: Leaf, group: 'quantify', region: 'side', prefersWide: true },
 ];
 
 /** How a panel opened on an empty viewer offers a way to a model
@@ -249,12 +273,14 @@ const PANEL_MODEL_GATE: Partial<Record<WorkspacePanelId, PanelModelGateMode>> = 
   lens: 'takeover',
   charts: 'takeover',
   environment: 'takeover',
+  render: 'takeover',
   presentation: 'takeover',
   drawing: 'takeover',
   model: 'takeover',
   changes: 'takeover',
   changeSets: 'takeover',
   cost: 'takeover',
+  lca: 'takeover',
   placement: 'takeover',
   loadReport: 'takeover',
   lists: 'banner',
@@ -352,7 +378,5 @@ export function isAnalysisPanel(id: WorkspacePanelId): id is AnalysisPanelId {
   return id !== 'properties';
 }
 
-/** Default docked-sidebar width as a % of the viewport, and the wider default
- *  used when a `prefersWide` panel (Script / Gantt / Lists) is active. */
+/** Default docked-sidebar width as a % of the viewport. */
 export const SIDEBAR_DEFAULT_WIDTH_PCT = 22;
-export const SIDEBAR_WIDE_WIDTH_PCT = 40;

@@ -1,8 +1,8 @@
 diff --git a/apps/viewer/src/components/viewer/ViewerLayout.tsx b/apps/viewer/src/components/viewer/ViewerLayout.tsx
-index a4845b1f434644cddde27bb179c8fa6fa1d8bd38..919bb7be9d5f80733efbcb8c675cdf21592acd0e 100644
+index 0419b6255f7c5b4317f6f297f5bca03a82cc9df8..e1ca7c30846eecb71e72496a2dcb560daf62c0c9 100644
 --- a/apps/viewer/src/components/viewer/ViewerLayout.tsx
 +++ b/apps/viewer/src/components/viewer/ViewerLayout.tsx
-@@ -67,6 +67,9 @@ import {
+@@ -74,6 +74,9 @@ import {
  import { dockedBottomPanel as dockedBottomPanelOf } from '@/lib/panels/rendered-panels';
  import { useBottomPanelFlags } from '@/hooks/useBottomPanelFlags';
  import { usePanelControls } from '@/hooks/usePanelControls';
@@ -12,13 +12,13 @@ index a4845b1f434644cddde27bb179c8fa6fa1d8bd38..919bb7be9d5f80733efbcb8c675cdf21
  import { useMobileLayoutMode } from '@/hooks/useMobileLayoutMode';
  import { useThemeDocumentClass } from './useThemeDocumentClass';
  import { EVENT_OPEN_COMMAND_PALETTE } from '@/lib/tours/events';
-@@ -244,6 +247,9 @@ export function ViewerLayout() {
+@@ -252,6 +255,9 @@ export function ViewerLayout() {
          <FlavorDialogHost />
-         <AgentBridgeHost />
+         <Suspense fallback={null}><AgentBridgeHost /></Suspense>
          <ConfirmDialogHost />
 +        <ChViewsBar />
 +        <ChMobileHint />
 +        <ChPanelStackKeeper />
-         <EntityContextMenu />
-         <HoverTooltip />
+         <EntityContextMenuHost />
          <CommandPalette open={commandPaletteOpen} onOpenChange={setCommandPaletteOpen}
+           surfaceContext={{ openActivity: () => setActivityOpen(true) }} />

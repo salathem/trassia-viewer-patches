@@ -1,0 +1,79 @@
+diff --git a/apps/viewer/src/components/viewer/properties/inspector-ui.tsx b/apps/viewer/src/components/viewer/properties/inspector-ui.tsx
+index 7ffba42b3a8f98f68a9fb27ff5923551710a7f63..df1229f9e5fb762e6858884cd0e2064cd034abf6 100644
+--- a/apps/viewer/src/components/viewer/properties/inspector-ui.tsx
++++ b/apps/viewer/src/components/viewer/properties/inspector-ui.tsx
+@@ -14,7 +14,7 @@
+  * - Mono is for identifiers and numbers only; callers opt in with `mono`.
+  */
+ 
+-import type { ReactNode } from 'react';
++import type { CSSProperties, ReactNode } from 'react';
+ import { ChevronDown } from 'lucide-react';
+ import { CollapsibleTrigger } from '@/components/ui/collapsible';
+ import { cn } from '@/lib/utils';
+@@ -42,6 +42,12 @@ export function isNumericDisplay(value: string): boolean {
+   return NUMERIC_VALUE.test(value.trim());
+ }
+ 
++/** Trassia: rows of numbers ("38.370", "14.00 x 14.11 x 17.88") keep each number whole; in a narrow panel the label gives way. */
++const NUMBER_ROW: CSSProperties = {
++  gridTemplateColumns: 'minmax(0, max(var(--inspector-key-min), calc((100% - 2.5rem) * 0.4))) minmax(min-content, 3fr) auto',
++};
++const isNumberRow = (value: string) => value !== '' && (isNumericDisplay(value) || /^[-\d.,\sx]+$/.test(value));
++
+ export function InspectorSectionTrigger({ title, count, icon, trailing, className, accessibleStatus, tooltip }: {
+   title: ReactNode;
+   count?: ReactNode;
+@@ -113,12 +119,13 @@ export function InspectorRow({ label, labelNode, labelCell, value, children, mon
+   const shown = value ?? '';
+   const useMono = mono ?? (shown !== '' && isNumericDisplay(shown));
+   return (
+-    <div className={cn('inspector-kv group/copyrow min-h-7 gap-x-2 pl-3 pr-1 text-xs', className)} {...rowProps}>
++    <div className={cn('inspector-kv group/copyrow min-h-7 gap-x-2 pl-3 pr-1 text-xs', className)} style={isNumberRow(shown) ? NUMBER_ROW : undefined} {...rowProps}>
+       {/* The key wraps rather than truncating: a long label (German "Entitäten insgesamt",
+           "Elements with Geometry") stays whole in a narrow panel. */}
+       {labelCell ?? <span className="min-w-0 break-words py-1 leading-tight text-muted-foreground" title={label}>{labelNode ?? label}</span>}
+       <span
+-        className={cn('min-w-0 truncate text-foreground', useMono && 'font-mono tabular-nums', valueClassName)}
++        // Trassia: a size or coordinate wraps in a narrow panel; cut off, "17.88" read as "17…".
++        className={cn('min-w-0 text-foreground', useMono ? 'overflow-hidden text-ellipsis font-mono tabular-nums' : 'truncate', valueClassName)}
+         title={shown || undefined}
+       >
+         {children ?? shown}
+diff --git a/apps/viewer/src/components/viewer/properties/location-map-geocode.ts b/apps/viewer/src/components/viewer/properties/location-map-geocode.ts
+index 102d03dfd91869a54bf4a5b8a39a3445c8cd13b1..5e7a89c6d6845501d56517685931a4c35faa3dbb 100644
+--- a/apps/viewer/src/components/viewer/properties/location-map-geocode.ts
++++ b/apps/viewer/src/components/viewer/properties/location-map-geocode.ts
+@@ -21,9 +21,17 @@ export interface GeocodeResult {
+ 
+ const NOMINATIM_SEARCH = 'https://nominatim.openstreetmap.org/search';
+ 
++/** Trassia: place search set by the host at start-up; `null` asks Nominatim. */
++let hostSearch: ((query: string) => Promise<GeocodeResult[]>) | null = null;
++
++export function setPlaceSearch(search: typeof hostSearch): void {
++  hostSearch = search;
++}
++
+ /** Geocode a query string. Resolves to [] on any failure — never rejects. */
+ export async function geocodeSearch(query: string): Promise<GeocodeResult[]> {
+   if (!query.trim()) return [];
++  if (hostSearch) return hostSearch(query.trim());
+   try {
+     const q = encodeURIComponent(query.trim());
+     const resp = await fetch(
+diff --git a/apps/viewer/src/main.tsx b/apps/viewer/src/main.tsx
+index 3b3ed56345a391bdd70569954bbe5b30bf4d5ca5..6988397ce633a64f09f48ad57eca56abd283f93b 100644
+--- a/apps/viewer/src/main.tsx
++++ b/apps/viewer/src/main.tsx
+@@ -28,5 +28,10 @@ import './ch-dichte.css';
+ import './lib/ch/favicon';
+ // Trassia (Pin-Bump 19.0.0): schaltet ab, was seinen Dienst unter unserer CSP nicht erreicht.
+ import { chBetriebsvorgabe } from './lib/ch/betriebsvorgabe';
++// Trassia (Patch 0115): die Standortkarte sucht Orte bei swisstopo statt beim gesperrten Nominatim.
++import { setPlaceSearch } from './components/viewer/properties/location-map-geocode';
++import { chOrtssuche } from './lib/ch/kontext/ortssuche';
++import { chTrassiaModus } from './lib/ch/modus';
+ 
++if (chTrassiaModus()) setPlaceSearch(chOrtssuche);
+ mountViewer(document.getElementById('root')!, { config: chBetriebsvorgabe() });

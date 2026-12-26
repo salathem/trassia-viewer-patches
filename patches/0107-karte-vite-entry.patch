@@ -1,8 +1,8 @@
 diff --git a/apps/viewer/vite.config.ts b/apps/viewer/vite.config.ts
-index 09cec1c64b8cead489a0668d07ee57d454b70124..a5fc20dcb86c659c6daf4c17e5f48e48c26582d2 100644
+index 50f41e16940fd16b830e1e7b75aa5ab9623f8217..c49d511227aaecbe81cc67dfb34b53ee23432239 100644
 --- a/apps/viewer/vite.config.ts
 +++ b/apps/viewer/vite.config.ts
-@@ -344,6 +344,12 @@ export default defineConfig(({ mode }) => {
+@@ -341,6 +341,12 @@ export default defineConfig(({ mode }) => {
          // Zeichnung auf einem Kanevas. Der eigene Eingang buendelt nur, was
          // diese Seite wirklich braucht.
          popout: path.resolve(__dirname, 'popout.html'),
@@ -14,4 +14,4 @@ index 09cec1c64b8cead489a0668d07ee57d454b70124..a5fc20dcb86c659c6daf4c17e5f48e48
 +        karte: path.resolve(__dirname, 'karte.html'),
        },
        output: {
-         // Rolldown's legacy `manualChunks` pulls every dependency of a chunk's
+         // Chunk paths recur throughout the entry's dynamic-import preload table.

@@ -1,8 +1,8 @@
 diff --git a/apps/viewer/src/hooks/useDrawingExport.ts b/apps/viewer/src/hooks/useDrawingExport.ts
-index 1c17934d53564e20aa7b5ecf14f4a72f400a4891..6f45aa10516533e65472b37e3814c19696c9fab6 100644
+index 207272152a3084e21b05cfb49602af95fcae47fa..e92536052e2048021dc673b68768f5f94cbb2a4c 100644
 --- a/apps/viewer/src/hooks/useDrawingExport.ts
 +++ b/apps/viewer/src/hooks/useDrawingExport.ts
-@@ -10,6 +10,9 @@ import { drawingReferenceSvg, snapshotDrawingReferences, rasterizeReferenceLayer
+@@ -9,6 +9,9 @@ import { mappedDxfUnderlayOptions } from '@/lib/export/drawing-vector-underlays'
  import type React from 'react';
  import { posthog, trackExportCompleted } from '@/lib/analytics';
  import { downloadFile, sanitizeFilename } from '@/lib/export/download';
@@ -11,10 +11,10 @@ index 1c17934d53564e20aa7b5ecf14f4a72f400a4891..6f45aa10516533e65472b37e3814c196
 +import { chSectionExportStem } from '@/lib/ch/section-export-name';
  import { toast } from '@/components/ui/toast';
  import { useTranslation, type UseTranslationResult } from '@/i18n';
- import { recordActivity } from '@/lib/activity/activity-journal';
-@@ -723,7 +726,12 @@ export function createDrawingExport({
-       polylineLayers: displayOptions.showScanSection ? scanOutlineDxfLayers(scanSection.outline) : [],
-       dimensions: dimensionGraphicsAt(displayOptions.scale, sectionPlane.axis),
+ import {
+@@ -248,7 +251,12 @@ export function createDrawingExport({
+       textLayers: markups.textLayers, // text boxes, area labels, revision clouds (#12678)
+       dimensions: writerDimensionGraphicsAt(displayOptions.scale, sectionPlane.axis),
      });
 -    const stem = `section-${sectionPlane.axis}-${sectionPlane.position}`;
 +    // Trassia (audit finding M-11): a cut set at a station on an

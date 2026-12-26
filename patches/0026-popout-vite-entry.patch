@@ -1,8 +1,8 @@
 diff --git a/apps/viewer/vite.config.ts b/apps/viewer/vite.config.ts
-index 825b452bdb7d149f8232cbaaf08faa706c3ddbe5..f92292b17b815acfe9b9731d82d48092bd2c636c 100644
+index 6fd1918bdbf2645aee8938dd27b632e7b5461e5b..8cb660b526cfa9140fadfc9a1ac271661e21c062 100644
 --- a/apps/viewer/vite.config.ts
 +++ b/apps/viewer/vite.config.ts
-@@ -325,6 +325,17 @@ export default defineConfig(({ mode }) => {
+@@ -322,6 +322,17 @@ export default defineConfig(({ mode }) => {
          // asset pipeline through the real build so
          // tests/e2e/laz-wasm.e2e.spec.ts can assert it end to end (#2097).
          lazProbe: path.resolve(__dirname, 'laz-probe.html'),
@@ -19,4 +19,4 @@ index 825b452bdb7d149f8232cbaaf08faa706c3ddbe5..f92292b17b815acfe9b9731d82d48092
 +        popout: path.resolve(__dirname, 'popout.html'),
        },
        output: {
-         // Rolldown's legacy `manualChunks` pulls every dependency of a chunk's
+         // Chunk paths recur throughout the entry's dynamic-import preload table.

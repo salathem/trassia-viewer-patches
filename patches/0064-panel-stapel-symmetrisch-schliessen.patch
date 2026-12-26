@@ -1,8 +1,8 @@
 diff --git a/apps/viewer/src/components/viewer/sidebar/SidebarPanelHost.tsx b/apps/viewer/src/components/viewer/sidebar/SidebarPanelHost.tsx
-index 2a8abc846660cb6cf2beac5ecd45dc45c1f6b9ab..8bba83558e7b031dc54b1d67f8a50e226860f19e 100644
+index b6166d5b4a4a7a3d6decd6a8aa87f6aca4f4cf4f..db04a7f7cc33492edfce7cc5bb18d24f840d60c0 100644
 --- a/apps/viewer/src/components/viewer/sidebar/SidebarPanelHost.tsx
 +++ b/apps/viewer/src/components/viewer/sidebar/SidebarPanelHost.tsx
-@@ -220,7 +220,7 @@ function SplitContainer({
+@@ -219,7 +219,7 @@ function SplitContainer({
    primary: React.ReactNode;
    secondaryId: WorkspacePanelId;
  }) {
@@ -11,9 +11,9 @@ index 2a8abc846660cb6cf2beac5ecd45dc45c1f6b9ab..8bba83558e7b031dc54b1d67f8a50e22
    return (
      <div ref={containerRef} className="h-full flex flex-col panel-container">
        {/* Top half: flex-basis is the ratio; min-height stops it collapsing. */}
-@@ -236,7 +236,7 @@ function SplitContainer({
+@@ -235,7 +235,7 @@ function SplitContainer({
            close (closing it clears the split). */}
-       <div className="flex-1 min-h-[120px] flex flex-col overflow-hidden">
+       <div className="flex-1 min-h-30 flex flex-col overflow-hidden">
          <div className="flex-1 min-h-0 overflow-hidden">
 -          {renderPanelBody(secondaryId, () => setSecondary(null))}
 +          {renderPanelBody(secondaryId, () => closePanel(secondaryId))}
@@ -21,10 +21,10 @@ index 2a8abc846660cb6cf2beac5ecd45dc45c1f6b9ab..8bba83558e7b031dc54b1d67f8a50e22
        </div>
      </div>
 diff --git a/apps/viewer/src/hooks/usePanelControls.ts b/apps/viewer/src/hooks/usePanelControls.ts
-index dcdf433439df396f37a32c59e3230ba16ba11ac9..4cd1389341c03285a7c924f7ec8acf2e3e8c0287 100644
+index 81b259912b21e4292f85b0fde2f886f78fb883c3..e54a9f3a1c602da5ed1c7256a8795bd8fadc5b02 100644
 --- a/apps/viewer/src/hooks/usePanelControls.ts
 +++ b/apps/viewer/src/hooks/usePanelControls.ts
-@@ -181,6 +181,7 @@ export function usePanelControls(): PanelControls {
+@@ -189,6 +189,7 @@ export function usePanelControls(): PanelControls {
    }, []);
  
    const closePanel = useCallback((id: WorkspacePanelId) => {
@@ -33,18 +33,18 @@ index dcdf433439df396f37a32c59e3230ba16ba11ac9..4cd1389341c03285a7c924f7ec8acf2e
        useViewerStore.getState().setLeftPanelCollapsed(true);
        return;
 diff --git a/apps/viewer/src/store/createViewerActions.ts b/apps/viewer/src/store/createViewerActions.ts
-index 61b456484c087364ded5f8a0c62cdff686b1a8ac..80b626de4d7e3ae104430a56435c4b3cefa91ca6 100644
+index db33cab50a41e20f47347168cd6c4c84da357dc5..843e93bf48f62de20734678ec380b9274b057a13 100644
 --- a/apps/viewer/src/store/createViewerActions.ts
 +++ b/apps/viewer/src/store/createViewerActions.ts
-@@ -6,6 +6,7 @@ import { discardInstancedShards } from './instancedShardQueue.js';
- import { clearLoadReport } from '../lib/error-reports/context';
+@@ -8,6 +8,7 @@ import { clearLoadReport } from '../lib/error-reports/context';
+ import { releaseSiteContextCaches } from '@/lib/site-context/session-cleanup';
  /** Cross-slice viewer actions. Domain state stays in its owning slice; this
   * composition seam preserves reset side effects and workspace routing. */
 +import { chSidebarClosePatch } from '@/lib/ch/panel-close';
  import type { StateCreator } from 'zustand';
  import type { ViewerState } from './index.js';
  import type { WorkspacePanelId } from '@/lib/panels/registry';
-@@ -22,6 +23,8 @@ import { endClashScenePresentation, type ClashSceneTeardown } from '@/lib/clash/
+@@ -24,6 +25,8 @@ import { endClashScenePresentation } from '@/lib/clash/visibility-ownership';
  import { readCurrentSymbolicParseCensus, type SymbolicParseCensus } from './symbolic-parse-observer.js';
  
  export interface ViewerActions {
@@ -53,8 +53,8 @@ index 61b456484c087364ded5f8a0c62cdff686b1a8ac..80b626de4d7e3ae104430a56435c4b3c
    /** Passive private perf observer; refuses incomplete parses without starting work. */
    readSymbolicParseOutcomes: () => SymbolicParseCensus;
    resetViewerState: (options?: { preserveLoading?: boolean }) => void;
-@@ -140,6 +143,17 @@ export const createViewerActions: StateCreator<ViewerState, [], [], ViewerAction
-     endClashScenePresentation(() => get() as unknown as ClashSceneTeardown, 'federation-cleared');
+@@ -144,6 +147,17 @@ export const createViewerActions: StateCreator<ViewerState, [], [], ViewerAction
+     endClashScenePresentation(get, 'federation-cleared');
    },
  
 +  sidebarCloseRevision: 0,
@@ -71,7 +71,7 @@ index 61b456484c087364ded5f8a0c62cdff686b1a8ac..80b626de4d7e3ae104430a56435c4b3c
    openWorkspacePanel: (panel, surface) => {
      const [set, get] = args;
      if (!isPanelAvailable(panel)) return;
-@@ -239,11 +253,8 @@ export const createViewerActions: StateCreator<ViewerState, [], [], ViewerAction
+@@ -244,11 +258,8 @@ export const createViewerActions: StateCreator<ViewerState, [], [], ViewerAction
      const isActive = s.sidebarActivePanel === panel
        && !s.floatingPanels.some((p) => p.id === panel)
        && !s.poppedOutIds.includes(panel);

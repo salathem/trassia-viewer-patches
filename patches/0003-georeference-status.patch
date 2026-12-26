@@ -1,5 +1,5 @@
 diff --git a/apps/viewer/src/components/viewer/tools/MeasureHudReadouts.tsx b/apps/viewer/src/components/viewer/tools/MeasureHudReadouts.tsx
-index fe13777cd2a8af93890000d6a35a18c9d795d6a4..61df04b6a182064ed2a1bb77001ff5f66a074f0f 100644
+index 0dab11b3d2a0f3342c27468345e77962714f1336..d63c0d60e888d868edb8860e862569d78079170a 100644
 --- a/apps/viewer/src/components/viewer/tools/MeasureHudReadouts.tsx
 +++ b/apps/viewer/src/components/viewer/tools/MeasureHudReadouts.tsx
 @@ -14,14 +14,16 @@
@@ -49,7 +49,7 @@ index fe13777cd2a8af93890000d6a35a18c9d795d6a4..61df04b6a182064ed2a1bb77001ff5f6
              <span className="ml-2">
                {t('measure.readout.latLon', { lat: latLon.lat.toFixed(6), lon: latLon.lon.toFixed(6) })}
 diff --git a/apps/viewer/src/components/viewer/tools/MeasurePointReadout.tsx b/apps/viewer/src/components/viewer/tools/MeasurePointReadout.tsx
-index c01ed4a7b2fdb830ca8c4d925ffe823a4ed98100..aed65565499c2e69626ce1faa69185e1bb7048cc 100644
+index 90f093eea0676d530ed6f0335cf93ddb19da8992..85639dd22c208b0d214e9a3358c30e880f213028 100644
 --- a/apps/viewer/src/components/viewer/tools/MeasurePointReadout.tsx
 +++ b/apps/viewer/src/components/viewer/tools/MeasurePointReadout.tsx
 @@ -48,7 +48,7 @@ import { useTranslation } from '@/i18n/useTranslation';

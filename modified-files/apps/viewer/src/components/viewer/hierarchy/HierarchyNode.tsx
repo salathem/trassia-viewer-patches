@@ -7,6 +7,7 @@ import { Box, ChevronRight, Layers, Eye, EyeOff, FileBox, Layers3 } from 'lucide
 import { isIconFontOffered } from '@/lib/features/icon-font';
 import { useChZeileGewaehlt } from '@/lib/ch/zeilen-auswahl';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
+import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { useTranslation } from '@/i18n';
 import { isNoGeometryNode, isSpatialContainer, type TreeNode } from './types';
@@ -17,6 +18,8 @@ import { ModelHeaderRow } from './ModelHeaderRow';
 import { ModelBadge } from '../ModelBadge';
 import { HierarchyRowActions, type HierarchyRowAction } from './HierarchyRowActions';
 import { HierarchyNodeName } from './HierarchyNodeName';
+import { chKlasse, chZeilenname } from '@/lib/ch/klassennamen';
+import { chTrassiaModus } from '@/lib/ch/modus';
 import type { HierarchyVisibilityAction } from './nodeVisibility';
 
 /**
@@ -63,7 +66,7 @@ export interface HierarchyNodeProps extends HierarchyNodeAriaProps {
   nodeHidden: boolean;
   /** Every element of the row is outside the active isolation. */
   outsideIsolation?: boolean;
-  visibilityAction?: HierarchyVisibilityAction;
+  visibilityAction: HierarchyVisibilityAction | null;
   isMultiModel: boolean;
   modelsCount: number;
   searchActive?: boolean;
@@ -87,7 +90,7 @@ export function HierarchyNode({
   isSelected,
   nodeHidden,
   outsideIsolation = false,
-  visibilityAction = nodeHidden ? 'show' : 'hide',
+  visibilityAction,
   isMultiModel,
   modelsCount,
   searchActive = false,
@@ -158,9 +161,8 @@ export function HierarchyNode({
     );
   }
 
-  // The visibility toggle shares the type icon's slot (#5394); spatial
-  // containers in multi-model mode have none.
-  const hasToggle = !(isMultiModel && isSpatialContainer(node.type));
+  // The visibility toggle shares the type icon's slot (#5394).
+  const hasToggle = visibilityAction !== null;
   const iconClass = cn(
     'text-muted-foreground transition-opacity',
     hasToggle && 'group-hover:opacity-0',
@@ -242,7 +244,9 @@ export function HierarchyNode({
       >
         {/* Expand/Collapse */}
         {node.hasChildren ? (
-          <button
+          <Button
+            variant="ghost"
+            type="button"
             disabled={searchActive}
             // Not in the tab order: the treeitem itself is (roving tabIndex).
             tabIndex={-1}
@@ -252,16 +256,16 @@ export function HierarchyNode({
             }}
             aria-label={
               node.isExpanded
-                ? t('hierarchy.node.collapseAriaLabel', { name: node.name })
-                : t('hierarchy.node.expandAriaLabel', { name: node.name })
+                ? t('hierarchy.node.collapseAriaLabel', { name: chZeilenname(node) })
+                : t('hierarchy.node.expandAriaLabel', { name: chZeilenname(node) })
             }
             aria-expanded={node.isExpanded}
-            // 14px icon, `p-[5px]` a side: 14 + 2*5 = 24, the WCAG 2.2 2.5.8
+            // 14px icon, `p-1.25` (5px) a side: 14 + 2*5 = 24, the WCAG 2.2 2.5.8
             // minimum with no headroom to spare (#5826 review round) — grown
             // via padding (part of the button's own box) rather than a
             // pseudo-element slop, so normal flex flow keeps it from
             // overlapping the type-icon slot that follows.
-            className="p-[5px] hover:bg-muted rounded-sm mr-1 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+            className="mr-1 h-auto rounded-sm p-1.25 hover:bg-muted disabled:pointer-events-auto disabled:opacity-100 [&_svg]:size-3.5"
           >
             <ChevronRight
               className={cn(
@@ -269,7 +273,7 @@ export function HierarchyNode({
                 node.isExpanded && 'rotate-90'
               )}
             />
-          </button>
+          </Button>
         ) : (
           // Chevron width (24 px + 4 px gap): leaves share the icon grid.
           <div className="w-7 shrink-0" />
@@ -278,7 +282,7 @@ export function HierarchyNode({
         {/* Type icon, with the visibility toggle overlaid in the same 14 px slot
             (#5394). The toggle used to reserve its own slot while invisible;
             now it replaces the icon on row hover, and stays shown while the node
-            is hidden. Spatial containers in multi-model mode have no toggle. */}
+            is hidden. */}
         <span className="relative flex h-3.5 w-3.5 shrink-0 items-center justify-center">
           <Tooltip>
             <TooltipTrigger asChild>
@@ -296,42 +300,44 @@ export function HierarchyNode({
               )}
             </TooltipTrigger>
             <TooltipContent>
-              <p className="text-xs">{resolvedType}</p>
+              <p className="text-xs">{chKlasse(resolvedType)}</p>
             </TooltipContent>
           </Tooltip>
           {hasToggle && (
             <Tooltip>
               <TooltipTrigger asChild>
-                <button
+                <Button
+                  variant="ghost"
+                  type="button"
                   onClick={(e) => {
                     e.stopPropagation();
                     onVisibilityToggle(node);
                   }}
                   aria-label={
                     visibilityAction === 'hide'
-                      ? t('hierarchy.node.hideAriaLabel', { name: node.name })
-                      : t('hierarchy.node.showAriaLabel', { name: node.name })
+                      ? t('hierarchy.node.hideAriaLabel', { name: chZeilenname(node) })
+                      : t('hierarchy.node.showAriaLabel', { name: chZeilenname(node) })
                   }
                   className={cn(
-                    // The 14px slot itself is `inset-0`; `-inset-[5px]`
+                    // The 14px slot itself is `inset-0`; `-inset-1.25` (-5px)
                     // grows the button's own box to 14 + 2*5 = 24, the WCAG
                     // 2.2 2.5.8 minimum (#5826). The type-icon slot's
                     // neighbours (the chevron before, the name after) sit
                     // >=8px away in normal flow, so this clears them.
-                    'absolute -inset-[5px] flex items-center justify-center opacity-0 group-hover:opacity-100 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring transition-opacity',
+                    'absolute -inset-1.25 h-auto rounded-none p-0 text-muted-foreground opacity-0 transition-opacity hover:bg-transparent hover:text-foreground group-hover:opacity-100 focus-visible:opacity-100 [&_svg]:size-3',
                     nodeHidden && 'opacity-100'
                   )}
                 >
                   {visibilityAction === 'hide' ? (
-                    <Eye className="h-3 w-3 text-muted-foreground hover:text-foreground" />
+                    <Eye className="h-3 w-3" />
                   ) : (
-                    <EyeOff className="h-3 w-3 text-muted-foreground hover:text-foreground" />
+                    <EyeOff className="h-3 w-3" />
                   )}
-                </button>
+                </Button>
               </TooltipTrigger>
               <TooltipContent>
                 <p className="text-xs">
-                  {visibilityAction === 'hide' ? t('hierarchy.node.hide') : t('hierarchy.node.show')}
+                  {visibilityAction === 'hide' ? t('common.hide') : t('common.show')}
                 </p>
               </TooltipContent>
             </Tooltip>
@@ -341,13 +347,14 @@ export function HierarchyNode({
         <HierarchyNodeName node={node} nodeHidden={nodeHidden} />
 
         {isMultiModel && node.type !== 'model-header' && node.modelIds.length === 1 && (
-          <ModelBadge modelId={node.modelId ?? node.modelIds[0]} className="max-w-24 shrink-0" />
+          // Trassia 0125: in a narrow tree the file name left "Abtrag rechts" and "Auftrag rechts" both reading "A rechts".
+          <ModelBadge modelId={node.modelId ?? node.modelIds[0]} className={cn('max-w-24 shrink-0', chTrassiaModus() && '@max-2xs:[&>span]:hidden')} />
         )}
 
         <HierarchyNodeBadges node={node} />
         {onAction && (
           <HierarchyRowActions
-            name={node.name}
+            name={chZeilenname(node)}
             actions={actions}
             open={actionsOpen}
             onOpenChange={setActionsOpen}

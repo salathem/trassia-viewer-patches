@@ -1,5 +1,5 @@
 diff --git a/apps/viewer/src/components/viewer/HierarchyPanel.tsx b/apps/viewer/src/components/viewer/HierarchyPanel.tsx
-index aff32baa18d3442b94d47cac5b0b6b8921acfcf0..378a80e064ed99b502319874dd019a489f341f92 100644
+index 8472973c6e6402936c31787676d8573aac9402d7..35ccdd046520c09494141f8ad4ab09a16151217c 100644
 --- a/apps/viewer/src/components/viewer/HierarchyPanel.tsx
 +++ b/apps/viewer/src/components/viewer/HierarchyPanel.tsx
 @@ -4,7 +4,7 @@
@@ -10,27 +10,27 @@ index aff32baa18d3442b94d47cac5b0b6b8921acfcf0..378a80e064ed99b502319874dd019a48
 +import { useState, useCallback, useRef, useMemo, useEffect } from 'react';
  import { useTranslation } from '@/i18n';
  import { useVirtualizer } from '@tanstack/react-virtual';
- import { Search, Building2, Layers, LayoutTemplate, FileBox, GripHorizontal, Palette, Network, Layers3, Shapes } from 'lucide-react';
-@@ -22,7 +22,7 @@ import { EmptyState } from '@/components/ui/empty-state';
- import { useSourceHost } from '@/services/sources/SourceHostProvider';
- import { syncSourceModel } from '@/lib/sources/syncSourceModel';
+ import { Search, Layers3 } from 'lucide-react';
+@@ -16,7 +16,7 @@ import { useIfcLoader } from '@/hooks/useIfcLoader';
+ import { useIfcFederation } from '@/hooks/useIfcFederation';
+ import { EmptyState } from '@/components/ui/empty-state';
  
 -import { HIERARCHY_ROW_HEIGHT, type TreeNode } from './hierarchy/types';
 +import { HIERARCHY_ROW_HEIGHT, isSpatialContainer, type TreeNode } from './hierarchy/types';
  import { useHierarchyTree } from './hierarchy/useHierarchyTree';
  import { useRevealSelection } from './hierarchy/useRevealSelection';
  import { useHierarchySplit } from './hierarchy/useHierarchySplit';
-@@ -53,6 +53,9 @@ import { useStreamingThrottled } from '@/hooks/useStreamingThrottled';
+@@ -51,6 +51,9 @@ import { useStreamingThrottled } from '@/hooks/useStreamingThrottled';
  // Trassia overlay (Paket V-TILES) — die Kachelsaetze der Projektmappe stehen
  // ueber der Modellliste. Ohne Kachelsatz rendert die Komponente nichts.
  import { ChTileLayers } from './ChTileLayers';
-+import { chRegistriereZeilenAufloeser, chZeilenKlick } from '@/lib/ch/zeilen-auswahl';
++import { chRegistriereZeilenAufloeser } from '@/lib/ch/zeilen-auswahl';
 +import { chNachkommenElemente, type ChRaumKnoten } from '@/lib/ch/container-elemente';
 +import { collectAggregatedDescendants, type AggregationRelationships } from '@/utils/aggregation';
  
  export function HierarchyPanel() {
    const { t } = useTranslation();
-@@ -209,6 +212,30 @@ export function HierarchyPanel() {
+@@ -186,6 +189,30 @@ export function HierarchyPanel() {
    // A source's container plan (a Rhino layer, #10214) is the layer tree's: only
    // the spatial grouping's rows follow it, and only they record own states.
    const planModels = groupingMode === 'spatial' ? models : undefined;
@@ -58,10 +58,37 @@ index aff32baa18d3442b94d47cac5b0b6b8921acfcf0..378a80e064ed99b502319874dd019a48
 +    });
 +    return () => chRegistriereZeilenAufloeser(null);
 +  }, [getNodeElements, models, ifcDataStore, toGlobalId]);
+   const { handleRemoveModel, removeModelDialog } = useConfirmRemoveModel(removeModel);
+   const {
+     syncingSourceModelIds,
+@@ -380,12 +407,12 @@ export function HierarchyPanel() {
+       )}
  
-   // Toggle visibility for a node
-   const handleVisibilityToggle = useCallback((node: TreeNode) => {
-@@ -312,6 +339,9 @@ export function HierarchyPanel() {
+       {/* Footer status */}
+-      <HierarchyFooterStatus
++      {hasActiveFilters && <HierarchyFooterStatus
+         hasActiveFilters={hasActiveFilters} selectedStoreys={selectedStoreys} classFilter={classFilter}
+         isolatedEntities={isolatedEntities} typeIsolationLabel={typeIsolationLabel}
+         clearStoreySelection={clearStoreySelection} clearClassFilter={clearClassFilter}
+         clearIsolation={clearIsolation} clearAllFilters={clearAllFilters}
+-      />
++      />}
+     </div>
+   );
+ }
+diff --git a/apps/viewer/src/components/viewer/hierarchy/useHierarchyActions.ts b/apps/viewer/src/components/viewer/hierarchy/useHierarchyActions.ts
+index 0df244b495e181ae74652e13404c729ef3b22484..e45cecf67f3257cc901039ac68550968f37e9781 100644
+--- a/apps/viewer/src/components/viewer/hierarchy/useHierarchyActions.ts
++++ b/apps/viewer/src/components/viewer/hierarchy/useHierarchyActions.ts
+@@ -15,6 +15,7 @@ import { syncSourceModel } from '@/lib/sources/syncSourceModel';
+ import { ensureBuiltInSourceProviders, useSourceHost } from '@/services/sources/source-host-context';
+ import { resolveEntityRef, useViewerStore, type FederatedModel, type HierarchyMode } from '@/store';
+ import { applyLevelDisplayMode } from '@/store/levelDisplay';
++import { chZeilenKlick } from '@/lib/ch/zeilen-auswahl';
+ import { hierarchyRowActions, type HierarchyRowAction } from './HierarchyRowActions';
+ import {
+   hierarchyNodeVisibility,
+@@ -168,6 +169,9 @@ export function useHierarchyActions({
      section: SelectionSection,
      index: number,
    ) => {
@@ -71,23 +98,8 @@ index aff32baa18d3442b94d47cac5b0b6b8921acfcf0..378a80e064ed99b502319874dd019a48
      const rows = selectionRows[section][index];
      if (!rows?.length) return;
      try {
-@@ -619,12 +649,12 @@ export function HierarchyPanel() {
-         </div>}
- 
-         {/* Footer status */}
--        <HierarchyFooterStatus
-+        {hasActiveFilters && <HierarchyFooterStatus
-           hasActiveFilters={hasActiveFilters} selectedStoreys={selectedStoreys} classFilter={classFilter}
-           isolatedEntities={isolatedEntities} typeIsolationLabel={typeIsolationLabel}
-           clearStoreySelection={clearStoreySelection} clearClassFilter={clearClassFilter}
-           clearIsolation={clearIsolation} clearAllFilters={clearAllFilters}
--        />
-+        />}
-       </div>
-     );
-   }
 diff --git a/apps/viewer/src/hooks/useKeyboardShortcuts.ts b/apps/viewer/src/hooks/useKeyboardShortcuts.ts
-index ec55792023ff8a04a1d0d04b7f7a09730989688d..3af6d61ef9d13c8ebbd51669821b07388f3f8c2d 100644
+index 715dad7fe61bd215bc304e84b1e1fce4bdc4965d..10c713d99feb4a3621ac4e3578a0c9ece05707cb 100644
 --- a/apps/viewer/src/hooks/useKeyboardShortcuts.ts
 +++ b/apps/viewer/src/hooks/useKeyboardShortcuts.ts
 @@ -6,6 +6,7 @@
@@ -98,7 +110,7 @@ index ec55792023ff8a04a1d0d04b7f7a09730989688d..3af6d61ef9d13c8ebbd51669821b0738
  import { replayWorkspaceHistory } from '@/lib/model-placement/history';
  import { registerKeyboardCommand, type CommandRun } from '@/lib/commands/dispatcher';
  import type { KeyCommandId } from '@/lib/commands/keyboard-commands';
-@@ -30,6 +31,7 @@ interface KeyboardShortcutsOptions { enabled?: boolean }
+@@ -32,6 +33,7 @@ interface KeyboardShortcutsOptions { enabled?: boolean }
  function escapeGlobal(closeAll: boolean, event: KeyboardEvent): boolean | void {
    const target = event.target as Element | null;
    if (target?.closest?.('[role="menu"], [role="menuitem"], [role="dialog"], [data-radix-menu-content], [data-ch-sidebar-customize]')) return false;
@@ -106,7 +118,7 @@ index ec55792023ff8a04a1d0d04b7f7a09730989688d..3af6d61ef9d13c8ebbd51669821b0738
    const state = useViewerStore.getState();
    if (closeAll) {
      state.showWorkspacePanel('properties');
-@@ -93,8 +95,19 @@ function splitSelected(): void {
+@@ -100,8 +102,19 @@ function splitSelected(): void {
  }
  
  // A focused button keeps Space: the dispatcher yields it before any command runs (#9233).

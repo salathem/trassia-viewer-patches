@@ -1,0 +1,72 @@
+diff --git a/apps/viewer/src/components/viewer/cesium/useCesiumBridge.ts b/apps/viewer/src/components/viewer/cesium/useCesiumBridge.ts
+index f9a66a0010f09118a0b6f4a51b74ead91bf3fef7..91e89f6fc8e41ecd84f70879a5a85656218f61bb 100644
+--- a/apps/viewer/src/components/viewer/cesium/useCesiumBridge.ts
++++ b/apps/viewer/src/components/viewer/cesium/useCesiumBridge.ts
+@@ -29,10 +29,12 @@ import {
+   orthometricTargetForTerrain,
+ } from '@/lib/geo/cesium-placement';
+ import { egm96Undulation } from '@ifc-lite/geo';
++import { resolveMapUnitToMetreScale } from '@/lib/geo/geo-scale';
+ import { bendsAwayFromAnchorPlane } from '@/lib/geo/globe-placement';
+ import { holdCameraY, type ViewerHeightFrame } from '@/lib/geo/viewer-up-scale';
+ // Trassia (V-WELT-FIX-2): in dieser Szene ist die Cesium-Hoehenachse LN02.
+ import { chCesiumGeoidAnteil, chSchweizerNetz } from '@/lib/ch/kontext/hoehenbezug';
++import { chAbstandBezugspunkt, chGelaendeZuFernSetzen, chGeometrieDesBezugsmodells, chZuFern } from '@/lib/ch/kontext/terrain-abstand';
+ import { getGlobalRenderer } from '@/hooks/useBCF';
+ import { getCesiumModule } from './cesium-module';
+ import type { CesiumViewerLifetime } from './cesium-viewer-lifetime';
+@@ -120,6 +122,7 @@ export function useCesiumBridge({
+     setCesiumTerrainSource(null);
+     setCesiumTerrainSaveHeight(null);
+     setCesiumTerrainClipY(null);
++    chGelaendeZuFernSetzen(null);
+     if (status !== 'ready' || !mapConversion || !projectedCRS) {
+       bridgeRef.current = null;
+       cameraBridgeRef.current = null;
+@@ -172,6 +175,13 @@ export function useCesiumBridge({
+             // Trassia (Marco 2026-09-27, TODO 5/58): swisstopo LN02 at the IFC origin.
+             // The bridge's modelOrigin is the render-frame geometry centre.
+             // Using it here would move the query as model bounds stream in.
++            // Far from the model that height is not the model's (Marco 2026-12-25, E241).
++            const zuFern = chZuFern(chAbstandBezugspunkt(
++              conversion, resolveMapUnitToMetreScale(projectedCRS.mapUnitScale, lengthUnitScale), coordinateInfo,
++              chGeometrieDesBezugsmodells(useViewerStore.getState()),
++            ));
++            if (conversion === mapConversion) chGelaendeZuFernSetzen(zuFern);
++            if (zuFern !== null) return null;
+             return await chQueryTerrainHeight({
+               conversion, projectedCRS, lengthUnitScale, isCancelled,
+             });
+diff --git a/apps/viewer/src/components/viewer/properties/world-view-settings.tsx b/apps/viewer/src/components/viewer/properties/world-view-settings.tsx
+index 3f109f58ff4de7e7ff8116556e5f279f4cea86ab..ad0dd8008ffccde974ae3a48bf5d2f20850cdbca 100644
+--- a/apps/viewer/src/components/viewer/properties/world-view-settings.tsx
++++ b/apps/viewer/src/components/viewer/properties/world-view-settings.tsx
+@@ -18,6 +18,7 @@ import { useViewerStore } from '@/store';
+ import { useTranslation } from '@/i18n';
+ import { formatLocaleNumber } from '@/i18n/intlFormat';
+ import { CH_AUTOMATIC_TERRAIN_HEIGHT, CH_TERRAIN_HEIGHT_NOTICE } from '@/lib/ch/kontext/terrain-policy';
++import { chGelaendeGrund, useChGelaendeZuFern } from '@/lib/ch/kontext/terrain-abstand';
+ 
+ const GlobePlacementControl = lazyChunk(() => import('./GlobePlacementControl'));
+ 
+@@ -34,6 +35,8 @@ export function WorldViewSettings({ modelId, onSetOrthogonalHeight }: {
+   const cesiumTerrainSource = useViewerStore((s) => s.cesiumTerrainSource);
+   const heightsAreEllipsoidal = useViewerStore((s) => s.cesiumHeightsAreEllipsoidal);
+   const setHeightsAreEllipsoidal = useViewerStore((s) => s.setCesiumHeightsAreEllipsoidal);
++  const zuFern = useChGelaendeZuFern();
++  const grund = zuFern !== null ? chGelaendeGrund(zuFern, locale === 'de') : null;
+   const terrainHeight = cesiumTerrainHeight !== null
+     ? formatLocaleNumber(locale, cesiumTerrainHeight, { minimumFractionDigits: 1, maximumFractionDigits: 1 })
+     : null;
+@@ -47,9 +50,10 @@ export function WorldViewSettings({ modelId, onSetOrthogonalHeight }: {
+             {t('properties.georef.heightMeters', { value: terrainHeight })}
+           </span>
+         ) : (
+-          <span className="text-xs font-mono text-muted-foreground">{t('properties.georef.queryingEllipsis')}</span>
++          <span className="text-xs font-mono text-muted-foreground">{grund?.kurz ?? t('properties.georef.queryingEllipsis')}</span>
+         )}
+       </div>
++      {grund && <div role="note" className="ml-5 text-xs text-muted-foreground">{grund.lang}</div>}
+       {CH_AUTOMATIC_TERRAIN_HEIGHT && cesiumTerrainSource && (
+         <div className="ml-5 text-xs text-muted-foreground">
+           {t('properties.georef.sampledVia', { source: cesiumTerrainSource })}

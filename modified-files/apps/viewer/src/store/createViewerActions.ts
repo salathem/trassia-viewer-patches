@@ -3,7 +3,9 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
 import { discardInstancedShards } from './instancedShardQueue.js';
+import { discardGpuParametricBlobs } from './gpuParametricQueue.js';
 import { clearLoadReport } from '../lib/error-reports/context';
+import { releaseSiteContextCaches } from '@/lib/site-context/session-cleanup';
 /** Cross-slice viewer actions. Domain state stays in its owning slice; this
  * composition seam preserves reset side effects and workspace routing. */
 import { chSidebarClosePatch } from '@/lib/ch/panel-close';
@@ -18,7 +20,7 @@ import { isPanelAvailable } from '../lib/panels/availability.js';
 import { viewerTeardown } from './teardown-registry.js';
 import { forgetLiveMarkup } from './slices/drawing2DSlice.markupTransition.js';
 import { DEFAULT_CONTROLS_MODE } from './slices/cameraSlice.js';
-import { endClashScenePresentation, type ClashSceneTeardown } from '@/lib/clash/visibility-ownership';
+import { endClashScenePresentation } from '@/lib/clash/visibility-ownership';
 
 import { readCurrentSymbolicParseCensus, type SymbolicParseCensus } from './symbolic-parse-observer.js';
 
@@ -75,6 +77,7 @@ export const createViewerActions: StateCreator<ViewerState, [], [], ViewerAction
   resetViewerState: (options) => {
     clearLoadReport();
     invalidateVisibleBasketCache();
+    releaseSiteContextCaches();
     const [set, get] = args;
     // Drop the persisted "last section mode" (localStorage, survives closing
     // the browser) together with the in-memory sectionPlane reset the section
@@ -105,6 +108,7 @@ export const createViewerActions: StateCreator<ViewerState, [], [], ViewerAction
     // Undrained GPU-instancing shards belong to the outgoing scene; they live
     // outside the store (`instancedShardQueue`), so dropping them is a side effect.
     discardInstancedShards();
+    discardGpuParametricBlobs();
     // The per-model 2D markup snapshots describe the session just reset (a side effect, so here).
     forgetLiveMarkup();
 
@@ -140,7 +144,7 @@ export const createViewerActions: StateCreator<ViewerState, [], [], ViewerAction
     // visibility channels are cleared outright and the clash RESULT goes with
     // them — which is what `clearClash()` did here before, unchanged. Presets +
     // settings survive (workspace prefs), as everywhere else.
-    endClashScenePresentation(() => get() as unknown as ClashSceneTeardown, 'federation-cleared');
+    endClashScenePresentation(get, 'federation-cleared');
   },
 
   sidebarCloseRevision: 0,
@@ -220,6 +224,7 @@ export const createViewerActions: StateCreator<ViewerState, [], [], ViewerAction
     // region instead of flipping side-panel flags it doesn't own (#1208).
     if (isBottomPanel(panel)) {
       set({ ...bottomPanelFlags(panel), rightPanelCollapsed: false });
+      if (panel === 'script') get().requestScriptView();
       if (!alreadyDocked) trackPanelOpened(panel, surface);
       return;
     }

@@ -1,8 +1,8 @@
 diff --git a/apps/viewer/src/components/viewer/PropertiesPanel.tsx b/apps/viewer/src/components/viewer/PropertiesPanel.tsx
-index fbea36d92e325d504a16ac09769c23aead8ee2a5..fae68dcc24a5b8bbdb7633b2703cf2397bc85a5c 100644
+index 3bd28ded28fea22b93b90bd70ece930227ee0a4e..aecdc32afc37c8deed5853a9abcff49092ac5f97 100644
 --- a/apps/viewer/src/components/viewer/PropertiesPanel.tsx
 +++ b/apps/viewer/src/components/viewer/PropertiesPanel.tsx
-@@ -1188,7 +1188,6 @@ export function PropertiesPanel() {
+@@ -348,7 +348,6 @@ export function PropertiesPanel() {
          {(entityCoordinates || renderedGeoref || geometryEditMode) && (
            <EntityPositionSection
              coordinates={entityCoordinates}
@@ -116,20 +116,3 @@ index 47a12b2d9f86391ff20613df35507d4b463eecc8..e67a8a9f720e270317dcecf67a6b1273
              <CoordRow
                label={t('properties.panel.localCoordinates')}
                values={[
-diff --git a/apps/viewer/src/components/viewer/tools/measure-ribbon.test.tsx b/apps/viewer/src/components/viewer/tools/measure-ribbon.test.tsx
-index a395cfe0d22c3c48b434ea4ea4b4c741fb9b71af..289f9add70634a37504c9003dcd87abb4c4a467e 100644
---- a/apps/viewer/src/components/viewer/tools/measure-ribbon.test.tsx
-+++ b/apps/viewer/src/components/viewer/tools/measure-ribbon.test.tsx
-@@ -1012,7 +1012,11 @@ describe('guard sanity', () => {
-       const text = container.textContent ?? '';
-       // `\s` and not a literal space: `CoordVal` separates the axis letter from
-       // its value with U+2009 THIN SPACE, which an ASCII space does not match.
--      assert.match(text, /E\s12\.000\s+N\s16\.000\s+Z\s33\.000/, `wrong world centre: ${text.slice(0, 200)}`);
-+      // This federation has no map conversion: the model centre keeps its
-+      // numerical reference but may not be labelled as projected coordinates.
-+      assert.match(text, /X\s12\.000\s+Y\s16\.000\s+Z\s33\.000/, `wrong model centre: ${text.slice(0, 200)}`);
-+      assert.match(text, /local/);
-+      assert.doesNotMatch(text, /EPSG:/);
-     });
-   });
- 

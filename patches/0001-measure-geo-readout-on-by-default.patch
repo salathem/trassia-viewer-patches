@@ -1,8 +1,8 @@
 diff --git a/apps/viewer/src/store/slices/measurementSlice.ts b/apps/viewer/src/store/slices/measurementSlice.ts
-index 2ab9161656a90f707a20ab5fdc6d2649c40ee787..0699ad73934595ba8c0ab1b52bcccd3233c8b92c 100644
+index b55d2ce07d94980aaae8fe39f1924c0b06180f0d..01ca39a47df61c4e69fbe59ce61acf449b59daae 100644
 --- a/apps/viewer/src/store/slices/measurementSlice.ts
 +++ b/apps/viewer/src/store/slices/measurementSlice.ts
-@@ -304,7 +304,13 @@ export const createMeasurementSlice: StateCreator<MeasurementSlice, [], [], Meas
+@@ -39,7 +39,13 @@ export const createMeasurementSlice: StateCreator<MeasurementSlice, [], [], Meas
    activeMeasurement: null,
    snapTarget: null,
    snapEnabled: true,

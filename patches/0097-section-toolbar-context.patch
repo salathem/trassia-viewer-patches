@@ -1,8 +1,8 @@
 diff --git a/apps/viewer/src/components/viewer/tools/SectionActivePlaneRow.tsx b/apps/viewer/src/components/viewer/tools/SectionActivePlaneRow.tsx
-index bdf5cc3cfc8d8a08efad1a92e18976d3a379759f..6ee5f58c6646d11f61b87653b4d1a5dfee71cc49 100644
+index 4586d5b6ad7334ac4b8be051fdbfe3debd8c704b..c032dc947bd47518e9d0e49d7e8ee80459d5f34b 100644
 --- a/apps/viewer/src/components/viewer/tools/SectionActivePlaneRow.tsx
 +++ b/apps/viewer/src/components/viewer/tools/SectionActivePlaneRow.tsx
-@@ -26,6 +26,7 @@ import {
+@@ -29,6 +29,7 @@ import {
  import { HudDivider, HudToggle } from '../../viewport-ui/hud/HudToggle';
  import { SectionCapControls } from './SectionCapControls';
  import { STOREY_SNAP_TOLERANCE_M } from './useSectionDistance';
@@ -10,7 +10,7 @@ index bdf5cc3cfc8d8a08efad1a92e18976d3a379759f..6ee5f58c6646d11f61b87653b4d1a5df
  import { useSectionOffset } from './useSectionOffset';
  import { useSectionFill } from './useSectionFill';
  import { SectionStepMenu } from './SectionStepMenu';
-@@ -121,6 +122,7 @@ export function SectionActivePlaneRow({ compact = false }: { compact?: boolean }
+@@ -123,6 +124,7 @@ export function SectionActivePlaneRow({ compact = false }: { compact?: boolean }
    return (
      <>
        <AlignmentSectionControls />
@@ -18,10 +18,10 @@ index bdf5cc3cfc8d8a08efad1a92e18976d3a379759f..6ee5f58c6646d11f61b87653b4d1a5df
        {boxSize ? (
          <span className={GROUP}>
            <HudDivider />
-@@ -146,6 +148,12 @@ export function SectionActivePlaneRow({ compact = false }: { compact?: boolean }
-       <button type="button" className={STEPPER} onClick={() => nudge(-1)} disabled={alignmentBusy} aria-label={t('sectionPlanes.offset.dec')} title={t('sectionPlanes.offset.dec')}>
+@@ -150,6 +152,12 @@ export function SectionActivePlaneRow({ compact = false }: { compact?: boolean }
+       <IconButton size="icon-xs" className={STEPPER} onClick={() => nudge(-1)} disabled={alignmentBusy} label={t('sectionPlanes.offset.dec')}>
          <Minus aria-hidden className="h-3 w-3" />
-       </button>
+       </IconButton>
 +      {distance.kind === 'custom' && (
 +        <span className="flex flex-col items-end text-2xs tabular-nums">
 +          <ChSectionDistanceLabel />

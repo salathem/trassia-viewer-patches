@@ -1,0 +1,76 @@
+diff --git a/apps/viewer/src/hooks/symbolic-parse-cache.ts b/apps/viewer/src/hooks/symbolic-parse-cache.ts
+index e32bc0abdb873aef89ef720f9bc7faeea6c459e9..4eeb9150c9d35ac788fc06aef862e82df13fc36f 100644
+--- a/apps/viewer/src/hooks/symbolic-parse-cache.ts
++++ b/apps/viewer/src/hooks/symbolic-parse-cache.ts
+@@ -36,6 +36,7 @@ import { PARSE_CACHE, PARSE_INFLIGHT, cacheParseResult, cacheRoomParseResult } f
+ import { clearSourceFlatCache, getSourceFlat } from './symbolic-source-flat-cache.js';
+ import { elevationRebaseFor } from './symbolic-parse-cache-frame.js';
+ import { sourceKey, hasSymbolicOwners } from './symbolic-parse-source-key.js';
++import { chHoehenLeser } from '@/lib/ch/annotation-hoehe';
+ import { completeSymbolicParse, flatParseCompletion, markFlatParse, observeSymbolicBinding, readObservedSymbolicParse, symbolicCompletionEpoch } from './symbolic-parse-outcomes.js';
+ import { installSymbolicParseOutcomeReader } from '../store/symbolic-parse-observer.js';
+ 
+@@ -114,6 +115,7 @@ async function parseAnnotations(
+     elementToStorey: spatial.elementToStorey,
+     storeyElevations: spatial.storeyElevations,
+     elevationRebase,
++    riseOf: chHoehenLeser(store),
+     isOwnerDeleted: spatial.deletedOwners ? (id) => spatial.deletedOwners!.has(id) : undefined,
+   }), completion);
+ }
+diff --git a/apps/viewer/src/hooks/useSymbolicAnnotations.ts b/apps/viewer/src/hooks/useSymbolicAnnotations.ts
+index a93c96dc3efaae43b837da7f9e5efaf0858ff390..b6a6a38c4054d219e52530dfc263cb695b013d58 100644
+--- a/apps/viewer/src/hooks/useSymbolicAnnotations.ts
++++ b/apps/viewer/src/hooks/useSymbolicAnnotations.ts
+@@ -42,6 +42,8 @@ import {
+   type SymbolicRichChannelsEntry,
+ } from './symbolic-rich-channels.js';
+ 
++import type { ChLinie } from '@/lib/ch/annotation-hoehe';
++
+ export type { AnnotationsForStorey, AnnotationText2D, AnnotationFill2D };
+ export { polylineToSegments, circleToSegments } from '../lib/overlay-parse/symbolic-parse.js';
+ 
+@@ -65,8 +67,9 @@ export function liftTo3DLineList(
+   for (const line of lines) {
+     if (isHidden && line.ownerId !== undefined && isHidden(line.ownerId)) continue;
+     owners?.push(line.ownerId === undefined ? 0 : (toGlobalId?.(line.ownerId) ?? line.ownerId));
+-    out.push(line.line.start.x, y, line.line.start.y);
+-    out.push(line.line.end.x,   y, line.line.end.y);
++    const rise = (line as ChLinie).rise; // Trassia 0121: a 3D curve keeps its own heights
++    out.push(line.line.start.x, y + (rise?.[0] ?? 0), line.line.start.y);
++    out.push(line.line.end.x,   y + (rise?.[1] ?? 0), line.line.end.y);
+   }
+ }
+ 
+diff --git a/apps/viewer/src/lib/overlay-parse/symbolic-parse.ts b/apps/viewer/src/lib/overlay-parse/symbolic-parse.ts
+index 92509be8578b6805740bea23e5635250c8af0e26..47bc6d2c0ba9bf5a7457368737c3cda659981674 100644
+--- a/apps/viewer/src/lib/overlay-parse/symbolic-parse.ts
++++ b/apps/viewer/src/lib/overlay-parse/symbolic-parse.ts
+@@ -33,6 +33,7 @@ import {
+   type FlatSymbolic,
+ } from './symbolic-flat.js';
+ import { isGridChannelOwnerType } from './overlay-channels.js';
++import { chHebe, type ChHoehenLeser } from '@/lib/ch/annotation-hoehe';
+ import {
+   circleToSegments,
+   createEmptyParseResult,
+@@ -101,6 +102,8 @@ export interface SymbolicHierarchyInput {
+   elevationRebase?: ElevationRebase;
+   /** Exclude a source primitive whose owner was tombstoned in the live overlay. */
+   isOwnerDeleted?: (expressId: number) => boolean;
++  /** Trassia 0121: heights of a 3D annotation curve above its first point; the kernel only keeps that first one. */
++  riseOf?: ChHoehenLeser;
+ }
+ 
+ /** Render-frame offsets to subtract from each elevation source. See
+@@ -209,7 +212,9 @@ export function buildParseResult(
+     const start = flat.polyStart[i];
+     const pointCount = flat.polyStart[i + 1] - start;
+     const points = flat.polyPoints.subarray(start * 2, (start + pointCount) * 2);
++    const from = out.length;
+     polylineToSegments(points, pointCount, (flat.polyFlags[i] & 1) !== 0, out, expressId);
++    if (!isGridChannelOwnerType(ifcType)) chHebe(out, from, hierarchy.riseOf?.(expressId, points, pointCount));
+   }
+ 
+   for (let i = 0; i < flat.circleOwner.length; i++) {

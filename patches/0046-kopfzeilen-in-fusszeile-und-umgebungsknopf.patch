@@ -1,9 +1,9 @@
 diff --git a/apps/viewer/src/components/viewer/StatusBar.tsx b/apps/viewer/src/components/viewer/StatusBar.tsx
-index 13fc29f2c2919da02d623ae7b0b69627e40f65d0..5c7172ae5d2067b912e079a5a32caf181f9d5c50 100644
+index c4dcd562e1c2d89643ed1c2dbc07b0958127198d..f8d9a0c269f6bc4c0f30bcd5eb40625e7699f78f 100644
 --- a/apps/viewer/src/components/viewer/StatusBar.tsx
 +++ b/apps/viewer/src/components/viewer/StatusBar.tsx
-@@ -41,6 +41,10 @@ interface CountedModel {
-   meshedIds: Set<number>;
+@@ -42,6 +42,10 @@ interface CountedModel {
+   meshedIds: ReadonlySet<number>;
    geometryReady: boolean;
  }
 +// Trassia overlay (Paket UX-KOPF, Marco-Befund 2026-09-02): der Status der
@@ -13,16 +13,16 @@ index 13fc29f2c2919da02d623ae7b0b69627e40f65d0..5c7172ae5d2067b912e079a5a32caf18
  
  export function StatusBar() {
    const { t } = useTranslation();
-@@ -220,7 +224,7 @@ export function StatusBar() {
+@@ -226,7 +230,7 @@ export function StatusBar() {
    return (
-     <div className="h-7 px-3 border-t border-divider bg-panel flex items-center justify-between text-xs text-muted-foreground">
+     <footer className="h-7 px-3 border-t border-divider bg-panel flex items-center justify-between text-xs text-muted-foreground">
        {/* Left: Status */}
 -      <div className="flex items-center gap-3">
 +      <div className="flex min-w-0 flex-1 items-center gap-3">
          {/* A load error shows once, in the viewport's load-error card
              (#5851) — not here too. */}
          {loading ? (
-@@ -275,10 +279,12 @@ export function StatusBar() {
+@@ -280,10 +284,12 @@ export function StatusBar() {
              </span>
            </>
          )}
@@ -36,7 +36,7 @@ index 13fc29f2c2919da02d623ae7b0b69627e40f65d0..5c7172ae5d2067b912e079a5a32caf18
          <div className="flex items-center gap-1.5">
            <Boxes className="h-3.5 w-3.5" />
            {/* A dash until the load settles, never a provisional 0. Tabular figures and a
-@@ -303,7 +309,7 @@ export function StatusBar() {
+@@ -309,7 +315,7 @@ export function StatusBar() {
        </div>
  
        {/* Right: Performance */}
@@ -46,10 +46,10 @@ index 13fc29f2c2919da02d623ae7b0b69627e40f65d0..5c7172ae5d2067b912e079a5a32caf18
            <>
              <FpsMemoryStats />
 diff --git a/apps/viewer/src/components/viewer/ViewerLayout.tsx b/apps/viewer/src/components/viewer/ViewerLayout.tsx
-index 919bb7be9d5f80733efbcb8c675cdf21592acd0e..e371cd84fac715fbc079ef7640daca16c56044ff 100644
+index e1ca7c30846eecb71e72496a2dcb560daf62c0c9..ef069e23106ca9c6e7d9689a6ea6fe43e191f6cd 100644
 --- a/apps/viewer/src/components/viewer/ViewerLayout.tsx
 +++ b/apps/viewer/src/components/viewer/ViewerLayout.tsx
-@@ -67,7 +67,7 @@ import {
+@@ -74,7 +74,7 @@ import {
  import { dockedBottomPanel as dockedBottomPanelOf } from '@/lib/panels/rendered-panels';
  import { useBottomPanelFlags } from '@/hooks/useBottomPanelFlags';
  import { usePanelControls } from '@/hooks/usePanelControls';
@@ -58,9 +58,9 @@ index 919bb7be9d5f80733efbcb8c675cdf21592acd0e..e371cd84fac715fbc079ef7640daca16
  import { ChMobileHint } from './ChMobileHint';
  import { ChPanelStackKeeper } from './ChPanelStackKeeper';
  import { useMobileLayoutMode } from '@/hooks/useMobileLayoutMode';
-@@ -247,7 +247,11 @@ export function ViewerLayout() {
+@@ -255,7 +255,11 @@ export function ViewerLayout() {
          <FlavorDialogHost />
-         <AgentBridgeHost />
+         <Suspense fallback={null}><AgentBridgeHost /></Suspense>
          <ConfirmDialogHost />
 -        <ChViewsBar />
 +        {isMobile && (
@@ -70,53 +70,53 @@ index 919bb7be9d5f80733efbcb8c675cdf21592acd0e..e371cd84fac715fbc079ef7640daca16
 +        )}
          <ChMobileHint />
          <ChPanelStackKeeper />
-         <EntityContextMenu />
+         <EntityContextMenuHost />
 diff --git a/apps/viewer/src/components/viewer/ViewportContainer.tsx b/apps/viewer/src/components/viewer/ViewportContainer.tsx
-index 4a01a21cfb4488e7a29bbae8e894c605fb68919b..cc286b1809da93736ad1622e2eb72c3830eb3882 100644
+index ec1393cd754c3e11981f5a07e031cf0d78d78043..0b7a7621ec800c4f81b3b09a8e45aee9135a6180 100644
 --- a/apps/viewer/src/components/viewer/ViewportContainer.tsx
 +++ b/apps/viewer/src/components/viewer/ViewportContainer.tsx
-@@ -39,6 +39,7 @@ import { DrawingRuntimeHost } from './drawing/DrawingRuntimeHost';
- import { BCFOverlay } from './bcf/BCFOverlay';
- import { CesiumOverlay } from './CesiumOverlay';
- import { CesiumPlacementGizmo } from './placement/CesiumPlacementGizmo';
+@@ -28,6 +28,7 @@ import { ToolOverlays } from './ToolOverlays';
+ import { StructuralGlyphLayer } from './structural/StructuralGlyphLayer';
+ import { SceneOverlayRoot } from '@/components/viewport-ui/scene/SceneOverlayRoot';
+ import { DrawingRuntimeHost } from './drawing/DrawingRuntimeHost';
 +import { ChUmgebungPanel } from './ChUmgebungPanel';
- import { useSolarEnvironment } from '@/hooks/useSolarEnvironment';
- import { useSolarSweep } from '@/hooks/useSolarSweep';
- import { getViewerStoreApi, useViewerStore, LiveViewerScope } from '@/store';
-@@ -815,6 +816,7 @@ function ViewportContainerLive() {
+ import {
+   AnnotationLayerHost,
+   BasepointOverlayHost,
+@@ -351,6 +352,7 @@ function ViewportContainerLive() {
        <VisibilityChips />
        <EmptyVisibilityNotice visible={visibleResultEmpty} />
-       <ZoneAssignmentSyncMount />
+       <ZoneAssignmentSyncHost />
 +      <ChUmgebungPanel />
        <DrawingRuntimeHost mergedGeometry={mergedGeometryResult} computedIsolatedIds={computedIsolatedIds} />
-       <Toaster variant="absolute" />
-     </div>
+       <SolarStudyHost georef={georef} />
+         </>
 diff --git a/apps/viewer/src/components/viewer/ribbon/tabs/ViewTab.tsx b/apps/viewer/src/components/viewer/ribbon/tabs/ViewTab.tsx
-index 42d25e482de47132532e8dbba7e689595a3a5589..c4e2109f75f4a4b7a23e79cd2fdc68f90e5fc536 100644
+index 52105fcbab6122f890d3bd92186f36d9b0d17b22..ed4b7296d097f281c1fd42078499549c810ef553 100644
 --- a/apps/viewer/src/components/viewer/ribbon/tabs/ViewTab.tsx
 +++ b/apps/viewer/src/components/viewer/ribbon/tabs/ViewTab.tsx
-@@ -21,6 +21,8 @@ import {
-   RibbonSmallStack,
+@@ -49,6 +49,8 @@ import {
+   RibbonContentLargeButton,
  } from '../primitives';
  import { RibbonCommandLargeButton, RibbonCommandSmallButton } from '../command-button';
 +import { ChViewsGroup } from '../../ChViewsGroup';
 +import { ChUmgebungKnopf } from '../../ChUmgebungKnopf';
  import { StructuralRibbonGroup } from './StructuralRibbonGroup';
- 
- export function ViewTab() {
-@@ -116,6 +118,7 @@ export function ViewTab() {
-           ))}
+ import { hostViewSaveAvailable, subscribeHostViewSave } from '@/lib/host-view/host-view-bridge';
+ import { photorealRequested, subscribePhotoreal } from '@/lib/photoreal/photoreal-state';
+@@ -155,6 +157,7 @@ export function ViewTab() {
+         )}
        </RibbonGroup>
  
 +      <ChViewsGroup />
        <RibbonGroupDivider />
  
-       <RibbonGroup label={t('ribbon.view.contextGroup')}>
-@@ -140,6 +143,7 @@ export function ViewTab() {
-             of the model's Georeference panel, which say what a model still
-             needs when it cannot host them yet (#10603). */}
-         <RibbonCommandLargeButton commandId="view:site-context" icon={SiteContext} disabled={!hasModels} />
-+        <ChUmgebungKnopf />
-         <RibbonCommandLargeButton commandId="view:flood-check" icon={FloodCheck} disabled={!hasModels} />
-         <RibbonCommandLargeButton
-           commandId="view:lighting"
+       <RibbonGroup label={t('ribbon.view.displayGroup')}>
+@@ -212,6 +215,7 @@ export function ViewTab() {
+           <RibbonGroupDivider />
+ 
+           <RibbonGroup label={t('ribbon.view.siteGroup')}>
++            <ChUmgebungKnopf />
+             <RibbonSmallStack>
+               <RibbonCommandSmallButton commandId="view:site" icon={World} />
+               <RibbonCommandSmallButton commandId="view:site-context" icon={SiteContext} disabled={!hasModels} />

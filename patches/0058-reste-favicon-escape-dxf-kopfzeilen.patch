@@ -1,8 +1,8 @@
 diff --git a/apps/viewer/src/components/viewer/sidebar/CustomizeSidebar.tsx b/apps/viewer/src/components/viewer/sidebar/CustomizeSidebar.tsx
-index 5fae9a79ce6e5adc9d93c9e8e1959e0299ef1075..7d090517b6d645f6386b9fb597fcc37e187d6d18 100644
+index 6fa93cf152fb4d75c1e8abfe5c749861c3883f4c..05c448ef73ac9963390afecd734b601498eede76 100644
 --- a/apps/viewer/src/components/viewer/sidebar/CustomizeSidebar.tsx
 +++ b/apps/viewer/src/components/viewer/sidebar/CustomizeSidebar.tsx
-@@ -89,6 +89,7 @@ export function CustomizeSidebar({ onClose }: { onClose: () => void }) {
+@@ -114,6 +114,7 @@ export function CustomizeSidebar({ onClose, pendingFocusPinIdRef: sharedFocusPin
  
    return (
      <fieldset
@@ -11,18 +11,18 @@ index 5fae9a79ce6e5adc9d93c9e8e1959e0299ef1075..7d090517b6d645f6386b9fb597fcc37e
        tabIndex={-1}
        aria-label={t('shellChrome.customizeSidebar.ariaLabel')}
 diff --git a/apps/viewer/src/hooks/useDrawingExport.ts b/apps/viewer/src/hooks/useDrawingExport.ts
-index 23238cbeca1d247e468c20f324241e26f0579164..cae1f76411443e70ef68ce4ad03326f206f5be75 100644
+index 1d4f2161f0be16b44fb599c513fc7230a2808d81..184fb83e1afe40403e0d247c780fe29a8de6cf33 100644
 --- a/apps/viewer/src/hooks/useDrawingExport.ts
 +++ b/apps/viewer/src/hooks/useDrawingExport.ts
-@@ -45,6 +45,7 @@ import { buildDxfExportTransform, resolveDxfExportGeoreference } from '@/hooks/d
+@@ -31,6 +31,7 @@ import { useViewerStore } from '@/store';
+ import { buildDxfExportTransform, resolveDxfExportGeoreference } from '@/hooks/dxfExportGeoref';
  import { createDxfDownload } from '@/hooks/dxfDownload';
- import { rasterizeSvgToPngDataUrl, SHEET_PDF_DPI } from './drawing-svg-raster';
  export { rasterizeSvgToPngDataUrl, SHEET_PDF_DPI, MAX_SHEET_RASTER_PIXELS, MAX_SHEET_RASTER_DIMENSION_PX } from './drawing-svg-raster';
 +import { chQpKopfzeilen } from '@/lib/ch/qp-kopfzeilen';
- import { DEFAULT_SCAN_SVG_CAP, type ScanBandPoint } from '@/hooks/scanSectionMath';
- import { computeSvgExportViewport, svgExportMmToWorld } from '@/hooks/svgExportViewport';
+ import type { ScanBandPoint } from '@/hooks/scanSectionMath';
+ import { svgExportScale } from '@/hooks/svgExportViewport';
  import { makePropertiesGetter } from '@/hooks/drawingElementProperties';
-@@ -716,9 +717,13 @@ export function createDrawingExport({
+@@ -238,9 +239,13 @@ export function createDrawingExport({
      // R12 has no $INSUNITS (see dxf/writer.ts); state the unit — and the
      // target CRS when the export is actually map-projected — in the 999
      // comment every DXF reader shows a human but none need to parse.
@@ -35,14 +35,14 @@ index 23238cbeca1d247e468c20f324241e26f0579164..cae1f76411443e70ef68ce4ad03326f2
 -      : undefined;
 +      : 'ifc-lite section export - units: metres';
 +    const metadataComment = [chUnitLine, ...chQpKopfzeilen()].join('\n');
+     const markups = markupsDxf(userMarkups, drawing, svgExportScale(displayOptions.scale), coordinateTransform);
      const dxf = exportToDXF(drawing, {
-       showHiddenLines: displayOptions.showHiddenLines,
-       coordinateTransform,
+       plotPenColors: true,
 diff --git a/apps/viewer/src/hooks/useKeyboardShortcuts.ts b/apps/viewer/src/hooks/useKeyboardShortcuts.ts
-index 07eb9a2b2ebd1ce4c807d8ddec53a46b6b6e79af..ec55792023ff8a04a1d0d04b7f7a09730989688d 100644
+index 493dfd4d928932171b130234e08d0aa596038b61..715dad7fe61bd215bc304e84b1e1fce4bdc4965d 100644
 --- a/apps/viewer/src/hooks/useKeyboardShortcuts.ts
 +++ b/apps/viewer/src/hooks/useKeyboardShortcuts.ts
-@@ -27,7 +27,9 @@ import {
+@@ -29,7 +29,9 @@ import {
  
  interface KeyboardShortcutsOptions { enabled?: boolean }
  
@@ -53,8 +53,8 @@ index 07eb9a2b2ebd1ce4c807d8ddec53a46b6b6e79af..ec55792023ff8a04a1d0d04b7f7a0973
    const state = useViewerStore.getState();
    if (closeAll) {
      state.showWorkspacePanel('properties');
-@@ -155,8 +157,8 @@ const RUNNERS: readonly [KeyCommandId, CommandRun][] = [
-   ['measure.toggleSnap', () => { useViewerStore.getState().toggleSnap(); }],
+@@ -163,8 +165,8 @@ const RUNNERS: readonly [KeyCommandId, CommandRun][] = [
+   ['measure.toggleXray', () => { useViewerStore.getState().toggleSnapXray(); }],
    ['section.previousPlane', () => stepSectionPlane(-1)],
    ['section.nextPlane', () => stepSectionPlane(1)],
 -  ['selection.escape', () => { escapeGlobal(false); }],
@@ -79,11 +79,11 @@ index 75e646e1488878436eee3f2f4bf84baf931d0676..6dcf38da6e3ce0b26a82a3d56087a7e3
  
  mountViewer(document.getElementById('root')!);
 diff --git a/packages/drawing-2d/src/dxf/writer.ts b/packages/drawing-2d/src/dxf/writer.ts
-index 8b96d422a5145aa25299c45f43b77a84de9c3d9e..82b3fa41329b58bfbed51130bcce4d288de4c7eb 100644
+index ccb7487f7499e4ce35809598453d42f4823d0e6d..7bfd8d3cd6064f9f59ff86e4d2da2aebd0fbefcb 100644
 --- a/packages/drawing-2d/src/dxf/writer.ts
 +++ b/packages/drawing-2d/src/dxf/writer.ts
-@@ -182,7 +182,15 @@ export class DxfWriter {
-   private warnedNonFinite = false;
+@@ -114,7 +114,15 @@ export class DxfWriter {
+   private readonly lineKeys = new Set<string>();
  
    constructor(options: DxfWriterOptions = {}) {
 -    this.headerComment = sanitizeDxfComment(options.headerComment ?? DEFAULT_HEADER_COMMENT);
@@ -98,8 +98,8 @@ index 8b96d422a5145aa25299c45f43b77a84de9c3d9e..82b3fa41329b58bfbed51130bcce4d28
 +      .join('\n');
    }
  
-   private extend(p: Point2D): void {
-@@ -419,8 +427,14 @@ export class DxfWriter {
+   private warnOnce(key: string, message: string): void {
+@@ -354,8 +362,14 @@ export class DxfWriter {
      if (!this.layers.has('0')) {
        this.layers.set('0', { name: '0', aci: 7, linetype: 'CONTINUOUS' });
      }

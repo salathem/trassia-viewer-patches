@@ -1,5 +1,5 @@
 diff --git a/apps/viewer/src/hooks/usePrivacyDisclosure.test.tsx b/apps/viewer/src/hooks/usePrivacyDisclosure.test.tsx
-index 99e26b98e79f153132e03634a76c23accf997e1c..d5f1cd8a94e61b8af650aabc31b854e20bef22a9 100644
+index 253640b6840dc946edf2be0cf117a82c21e9c6f1..08c7030931596abf864a8caea7b8e9af2b15090b 100644
 --- a/apps/viewer/src/hooks/usePrivacyDisclosure.test.tsx
 +++ b/apps/viewer/src/hooks/usePrivacyDisclosure.test.tsx
 @@ -15,6 +15,7 @@ import { SettingsDialogHost } from '@/components/viewer/settings/SettingsDialog.
@@ -8,9 +8,9 @@ index 99e26b98e79f153132e03634a76c23accf997e1c..d5f1cd8a94e61b8af650aabc31b854e2
  import { latestToast } from '@/test/toasts.js';
 +import { resetChModusForTest } from '@/lib/ch/modus';
  import { usePrivacyDisclosure } from './usePrivacyDisclosure.js';
+ import * as consent from '@/lib/analytics-consent';
  
- function Disclosure() {
-@@ -28,7 +29,9 @@ afterEach(() => {
+@@ -30,7 +31,9 @@ afterEach(() => {
    localStorage.removeItem('ifclite.extensions.privacy-disclosure.v2');
  });
  
@@ -21,50 +21,54 @@ index 99e26b98e79f153132e03634a76c23accf997e1c..d5f1cd8a94e61b8af650aabc31b854e2
    localStorage.removeItem('ifclite.extensions.privacy-disclosure.v2');
    registerLocale('privacy-disclosure-test', {
      'settings.privacy.toastDisclosure': 'TRANSLATED ANALYTICS DISCLOSURE',
-@@ -53,8 +56,8 @@ it('translates the analytics disclosure and opens Settings → Privacy (#5866)',
+@@ -55,11 +58,11 @@ it('translates the analytics disclosure and opens Settings → Privacy (#5866)',
    );
  
    await advance(3550);
 -  assert.match(latestToast(), /TRANSLATED ANALYTICS DISCLOSURE/);
--  const action = [...document.querySelectorAll('button')].find((button) => button.textContent?.includes('OPEN TRANSLATED PRIVACY'));
 +  assert.match(latestToast(), full ? /TRANSLATED ANALYTICS DISCLOSURE/ : /Aktionsprotokoll.*Einstellungen unter Datenschutz/);
+   assert.equal(localStorage.getItem('ifclite.extensions.privacy-disclosure.v2'), null,
+     'not recorded (and analytics not started) in the same task that queues the toast');
+   await advance(300);
+-  const action = [...document.querySelectorAll('button')].find((button) => button.textContent?.includes('OPEN TRANSLATED PRIVACY'));
 +  const action = [...document.querySelectorAll('button')].find((button) => button.textContent?.includes(full ? 'OPEN TRANSLATED PRIVACY' : 'Datenschutz verwalten'));
    assert.ok(action, 'the disclosure has a Settings → Privacy action');
    click(action);
    assert.ok(document.querySelector('[data-settings-dialog] #settings-analytics-opt-out'));
 diff --git a/apps/viewer/src/hooks/usePrivacyDisclosure.ts b/apps/viewer/src/hooks/usePrivacyDisclosure.ts
-index 3c137e7bfebf00fff776b32bf750dd64778ecb99..fec5a9e4a72a26e923608bb25df8d252e3f64463 100644
+index 5e3673d71d4c0014e97dc78452542ed3a72c414b..482e24fe5ec29a786d5f7eb2473895c42343ccd0 100644
 --- a/apps/viewer/src/hooks/usePrivacyDisclosure.ts
 +++ b/apps/viewer/src/hooks/usePrivacyDisclosure.ts
-@@ -18,6 +18,7 @@ import { isFeatureEnabled } from '@/lib/features';
+@@ -20,6 +20,7 @@ import { isFeatureEnabled } from '@/lib/features';
  import { useEffect } from 'react';
  import { toast } from '@/components/ui/toast';
- import { useOptionalExtensionHost } from '@/sdk/ExtensionHostProvider';
+ import { useOptionalExtensionHost, useViewerRuntimePresent } from '@/sdk/extension-host-context';
 +import { chTrassiaModus } from '@/lib/ch/modus';
  import { useTranslation } from '@/i18n';
  import { openSettings } from '@/lib/settings/open-settings';
- 
-@@ -36,8 +37,8 @@ export function usePrivacyDisclosure(): void {
-     }
-     // Defer slightly so the toast doesn't fight with the splash UI.
-     const handle = window.setTimeout(() => {
--      toast.info(t('settings.privacy.toastDisclosure'), {
--        label: t('settings.privacy.toastAction'),
-+      toast.info(chTrassiaModus() ? 'Ein lokales, inhaltsfreies Aktionsprotokoll schlägt Ein-Klick-Werkzeuge vor. Verwalten oder löschen in den Einstellungen unter Datenschutz.' : t('settings.privacy.toastDisclosure'), {
-+        label: chTrassiaModus() ? 'Datenschutz verwalten' : t('settings.privacy.toastAction'),
-         onClick: () => openSettings('privacy'),
-       });
-       try {
-diff --git a/apps/viewer/src/i18n/catalogues/shell-chrome.en.ts b/apps/viewer/src/i18n/catalogues/shell-chrome.en.ts
-index ea96f28675cf052b620b641b9ce44f3d9aeed3d8..7f3867d918e34fd7a1fe703252d37c63fd492624 100644
---- a/apps/viewer/src/i18n/catalogues/shell-chrome.en.ts
-+++ b/apps/viewer/src/i18n/catalogues/shell-chrome.en.ts
-@@ -128,7 +128,7 @@ export const shellChromeEn = {
+ import { isPrivacyNoticeShown, markPrivacyNoticeShown } from '@/lib/analytics-consent';
+@@ -52,7 +53,10 @@ export function usePrivacyDisclosure(options: { standalone?: boolean } = {}): vo
+           onClick: () => { window.open(PRIVACY_GUIDE_URL, '_blank', 'noopener,noreferrer'); },
+         });
+       } else {
+-        toast.info(t('settings.privacy.toastDisclosure'), { label: t('settings.privacy.toastAction'), onClick: () => openSettings('privacy') });
++        toast.info(chTrassiaModus() ? 'Ein lokales, inhaltsfreies Aktionsprotokoll schlägt Ein-Klick-Werkzeuge vor. Verwalten oder löschen in den Einstellungen unter Datenschutz.' : t('settings.privacy.toastDisclosure'), {
++          label: chTrassiaModus() ? 'Datenschutz verwalten' : t('settings.privacy.toastAction'),
++          onClick: () => openSettings('privacy'),
++        });
+       }
+       // Recorded (and analytics started) a moment later, once the toast has
+       // been painted, not in the same task that queues it.
+diff --git a/apps/viewer/src/i18n/catalogues/pack-12.en.ts b/apps/viewer/src/i18n/catalogues/pack-12.en.ts
+index face8f3bbb2e3cd5a62b3ba04a60b0baa1d6cc67..85daa209043bc89533dfaed88971f21a08c54bd3 100644
+--- a/apps/viewer/src/i18n/catalogues/pack-12.en.ts
++++ b/apps/viewer/src/i18n/catalogues/pack-12.en.ts
+@@ -162,7 +162,7 @@ export const pack12En = {
    'shellChrome.statusBar.modelWorkspaceStorey': 'Model · {storey}',
    'shellChrome.statusBar.enterModelWorkspace': 'Enter the Model workspace',
    'shellChrome.statusBar.leaveModelWorkspace': 'Leave the Model workspace',
 -  'shellChrome.statusBar.cancelStreamTitle': 'Cancel the model or point cloud that is loading',
 +  'shellChrome.statusBar.cancelStreamTitle': 'Cancel the active loading process',
-   'shellChrome.statusBar.cancelButton': 'Cancel',
    'shellChrome.statusBar.elementsCount': { one: 'element', other: 'elements' },
    'shellChrome.statusBar.trisCount': { one: 'tri', other: 'tris' },
+   'shellChrome.statusBar.hiddenCount': '{count} hidden',

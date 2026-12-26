@@ -1,8 +1,43 @@
+diff --git a/apps/viewer/src/components/viewer/properties/LocationMap.footprintStyle.test.tsx b/apps/viewer/src/components/viewer/properties/LocationMap.footprintStyle.test.tsx
+index e8064771d962d3c9c97caf6cf8966f7ba1c77b09..6808f4fc6bc9d6e916d2f39ae90df536350c0109 100644
+--- a/apps/viewer/src/components/viewer/properties/LocationMap.footprintStyle.test.tsx
++++ b/apps/viewer/src/components/viewer/properties/LocationMap.footprintStyle.test.tsx
+@@ -62,7 +62,8 @@ const basemap = (url: string): maplibre.StyleSpecification => ({
+   layers: [{ id: url.includes('dark') ? 'dark' : 'light', type: 'line', source: 'base' }],
+ });
+ 
+-it('draws the footprint again after a basemap switch while tiles still load', async () => {
++// Trassia (Patch 0111): die Standortkarte hat genau einen Stil (swisstopo), der Knopf zum Wechseln entfaellt.
++it('draws the footprint again after a basemap switch while tiles still load', { skip: 'Trassia: ein Kartenstil, kein Wechsel' }, async () => {
+   Object.defineProperty(globalThis, 'Worker', { configurable: true, writable: true, value: SilentWorker });
+   Object.defineProperty(globalThis, 'MessageChannel', { configurable: true, writable: true, value: SilentChannel });
+   mock.method(HTMLCanvasElement.prototype, 'getContext', (kind: string) => (kind === 'webgl2' ? { getExtension: () => null } : null));
 diff --git a/apps/viewer/src/components/viewer/properties/LocationMap.tsx b/apps/viewer/src/components/viewer/properties/LocationMap.tsx
-index d901ff51c173b83ac6d7bd501edf854b2f04ecb7..d0d2f04fb9851be3e7a72500623649c370711144 100644
+index a1cd64a2747642913dc186cfa71f8b36d3495610..1ca0fec77deb972daf19f1093af29977dbffe456 100644
 --- a/apps/viewer/src/components/viewer/properties/LocationMap.tsx
 +++ b/apps/viewer/src/components/viewer/properties/LocationMap.tsx
-@@ -105,10 +105,16 @@ export interface LocationMapProps {
+@@ -242,7 +242,7 @@ export function LocationMap({
+               <div
+                 ref={map.containerRef}
+                 hidden={!map.mapReady}
+-                className={`${LOCATION_MAP_HEIGHT} w-full ${pickingOrigin ? '[&_.maplibregl-canvas]:cursor-crosshair' : ''} ${mapInkClass(map.darkBasemap)} [&_.maplibregl-ctrl-attrib]:!text-2xs [&_.maplibregl-ctrl-attrib]:!bg-popover/40 [&_.maplibregl-ctrl-attrib]:!py-0 [&_.maplibregl-ctrl-attrib]:!px-1 [&_.maplibregl-ctrl-attrib]:!shadow-none [&_.maplibregl-ctrl-attrib]:!text-muted-foreground [&_.maplibregl-ctrl-attrib_a]:!text-muted-foreground [&_.maplibregl-ctrl-attrib]:!leading-normal`}
++                className={`${LOCATION_MAP_HEIGHT} w-full ${pickingOrigin ? '[&_.maplibregl-canvas]:cursor-crosshair' : ''} ${mapInkClass(map.darkBasemap)} [&_.maplibregl-ctrl-attrib]:!text-2xs [&_.maplibregl-ctrl-attrib]:!bg-white/80 [&_.maplibregl-ctrl-attrib]:!py-0 [&_.maplibregl-ctrl-attrib]:!px-1 [&_.maplibregl-ctrl-attrib]:!shadow-none [&_.maplibregl-ctrl-attrib]:!text-zinc-700 [&_.maplibregl-ctrl-attrib_a]:!text-zinc-700 [&_.maplibregl-ctrl-attrib]:!leading-normal`}
+                 style={mapInkStyle(map.darkBasemap)}
+               />
+               {/* Edit mode hint overlay */}
+@@ -272,7 +272,6 @@ export function LocationMap({
+             openStreetMapUrl={openStreetMapUrl}
+             geometryLocation={locationKind === 'geometry'}
+             onExportKmz={latLon && geometryResult ? handleExportKmz : undefined}
+-            onToggleStyle={map.mapUnavailable ? undefined : map.handleStyleToggle}
+           />
+         </>
+       )}
+diff --git a/apps/viewer/src/components/viewer/properties/use-location-map-instance.ts b/apps/viewer/src/components/viewer/properties/use-location-map-instance.ts
+index 0399205c90ef9950b5695dfb373fbb7319940229..16713cc706eec81ba72c639720f8b051e0cb5ad9 100644
+--- a/apps/viewer/src/components/viewer/properties/use-location-map-instance.ts
++++ b/apps/viewer/src/components/viewer/properties/use-location-map-instance.ts
+@@ -42,10 +42,16 @@ import { useLocationMapReady } from './use-location-map-ready.js';
   */
  type MapUnavailableReason = MapWebglFailureReason | 'map_load_failed';
  
@@ -15,15 +50,15 @@ index d901ff51c173b83ac6d7bd501edf854b2f04ecb7..d0d2f04fb9851be3e7a72500623649c3
 +// *.geo.admin.ch); kein Abruf bei *.basemaps.cartocdn.com mehr.
 +const CH_BASEMAP_STYLE = 'https://vectortiles.geo.admin.ch/styles/ch.swisstopo.lightbasemap.vt/style.json';
 +// Weil die Karte in beiden Designs hell ist, ist auch ihr Quellenkasten in beiden Designs hell (Klassen am
-+// Kartencontainer unten: bg-white/80, Text zinc-700 statt bg-popover/40 und zinc-400/70; Tester-Befund M1),
++// Kartencontainer in LocationMap.tsx: bg-white/80, Text zinc-700 statt bg-popover/40 und zinc-400/70; Tester-Befund M1),
 +// und Marker und Grundriss nehmen immer die Tinte fuer helle Karten (`darkBasemap` fest false, siehe unten).
 +
 +function basemapStyleUrl(_dark: boolean): string {
 +  return CH_BASEMAP_STYLE;
  }
  
- export function LocationMap({
-@@ -209,8 +215,10 @@ export function LocationMap({
+ export interface UseLocationMapInstanceParams {
+@@ -144,8 +150,10 @@ export function useLocationMapInstance({
    // Tiles follow the app theme (#8802 R4); "Toggle style" flips them. The ref feeds the async map
    // construction and is synced in an effect (not during render) that runs before the construction and style effects.
    const theme = useViewerStore((s) => s.theme);
@@ -36,28 +71,18 @@ index d901ff51c173b83ac6d7bd501edf854b2f04ecb7..d0d2f04fb9851be3e7a72500623649c3
    const darkBasemapRef = useRef(darkBasemap);
    useEffect(() => { darkBasemapRef.current = darkBasemap; }, [darkBasemap]);
    /** The tile style the live map was last given; null before it exists. */
-@@ -588,7 +596,6 @@ export function LocationMap({
-       toast.error(t('properties.locationMap.kmzExportFailedUnknown', { message: err instanceof Error ? err.message : t('properties.locationMap.unknownError') }));
-     }
-   }, [latLon, geometryResult, mapConversion, projectedCRS, coordinateInfo, lengthUnitScale, createKmzProcessor, instancedModelRange, modelName, t]);
+@@ -362,7 +370,6 @@ export function useLocationMapInstance({
+     };
+   }, [mapRef, pickedMarkerRef]);
+ 
 -  const handleStyleToggle = useCallback(() => setStyleFlipped(f => !f), []);
    useEffect(() => {
      const map = mapRef.current;
      if (!map || appliedDarkRef.current === darkBasemap) return;
-@@ -684,7 +691,7 @@ export function LocationMap({
-               <div
-                 ref={containerRef}
-                 hidden={!mapReady}
--                className={`h-[180px] w-full ${mapInkClass(darkBasemap)} [&_.maplibregl-ctrl-attrib]:!text-2xs [&_.maplibregl-ctrl-attrib]:!bg-popover/40 [&_.maplibregl-ctrl-attrib]:!py-0 [&_.maplibregl-ctrl-attrib]:!px-1 [&_.maplibregl-ctrl-attrib]:!shadow-none [&_.maplibregl-ctrl-attrib]:!text-zinc-400/70 [&_.maplibregl-ctrl-attrib_a]:!text-zinc-400/70 [&_.maplibregl-ctrl-attrib]:!leading-normal`}
-+                className={`h-[180px] w-full ${mapInkClass(darkBasemap)} [&_.maplibregl-ctrl-attrib]:!text-2xs [&_.maplibregl-ctrl-attrib]:!bg-white/80 [&_.maplibregl-ctrl-attrib]:!py-0 [&_.maplibregl-ctrl-attrib]:!px-1 [&_.maplibregl-ctrl-attrib]:!shadow-none [&_.maplibregl-ctrl-attrib]:!text-zinc-700 [&_.maplibregl-ctrl-attrib_a]:!text-zinc-700 [&_.maplibregl-ctrl-attrib]:!leading-normal`}
-                 style={{ minHeight: 180, ...mapInkStyle(darkBasemap) }}
-               />
-               {/* Edit mode hint overlay */}
-@@ -768,7 +775,6 @@ export function LocationMap({
-             openStreetMapUrl={openStreetMapUrl}
-             geometryLocation={locationKind === 'geometry'}
-             onExportKmz={geometryResult ? handleExportKmz : undefined}
--            onToggleStyle={mapUnavailable ? undefined : handleStyleToggle}
-           />
-         </>
-       )}
+@@ -383,6 +390,5 @@ export function useLocationMapInstance({
+     mapReady,
+     mapUnavailable,
+     darkBasemap,
+-    handleStyleToggle,
+   };
+ }

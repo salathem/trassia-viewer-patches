@@ -1,5 +1,5 @@
 diff --git a/apps/viewer/src/components/viewer/CesiumOverlay.tsx b/apps/viewer/src/components/viewer/CesiumOverlay.tsx
-index 3f7c5090a2e3e0d53b909f0e9fbac02b7aa07356..5022b6a6e17b9a6ad6770f5bf3586472e0dedbdf 100644
+index e420868d3a2f3734dae633adce88445db6f2c5bb..2528f971661053eba0e0f90d046bf9c75ec5de01 100644
 --- a/apps/viewer/src/components/viewer/CesiumOverlay.tsx
 +++ b/apps/viewer/src/components/viewer/CesiumOverlay.tsx
 @@ -41,6 +41,11 @@ import { CesiumViewerLifetime } from './cesium/cesium-viewer-lifetime';
@@ -14,7 +14,7 @@ index 3f7c5090a2e3e0d53b909f0e9fbac02b7aa07356..5022b6a6e17b9a6ad6770f5bf3586472
  
  export interface CesiumOverlayProps {
    mapConversion?: MapConversion;
-@@ -459,6 +464,17 @@ export function CesiumOverlay({
+@@ -283,6 +288,17 @@ export function CesiumOverlay({
    // zerstoert. Der Haken rechnet damit.
    useChCesiumTiles({ status, viewerRef });
  

@@ -1,66 +1,89 @@
 diff --git a/apps/viewer/src/components/viewer/EnvironmentPanel.tsx b/apps/viewer/src/components/viewer/EnvironmentPanel.tsx
-index f9498c4470fc9f06c5d4180f327b9959e1772b86..3be0dd39a4d1c808eadf8c821f4c5b413966ff72 100644
+index 90689dd0279249b8bbdc1bfdbda71db04b35e389..ba73af3ce9ba17f349149ed808227f7350bdb1ec 100644
 --- a/apps/viewer/src/components/viewer/EnvironmentPanel.tsx
 +++ b/apps/viewer/src/components/viewer/EnvironmentPanel.tsx
-@@ -30,6 +30,9 @@ import { cn } from '@/lib/utils';
- import type { CesiumDataSource } from '@/store/slices/cesiumSlice';
- import { CustomBasemapEditor } from './CustomBasemapEditor';
- import { CustomTilesetEditor } from './CustomTilesetEditor';
+@@ -32,6 +32,9 @@ import { ShadowControls } from './ShadowControls';
+ import { SunTimeControls } from './SunTimeControls';
+ import { SolarStudyControls } from './solar/SolarStudyControls';
+ import { useTranslation } from '@/i18n';
 +// Trassia (V-WELT-FIX): die Basiskartenwahl haengt hinter CH_BASISKARTEN_VERFUEGBAR.
 +// swisstopo-Umgebung und WFS-Ebenen wohnen im eigenen Umgebungs-Panel (ChUmgebungPanel).
 +import { CH_BASISKARTEN_VERFUEGBAR } from '@/lib/ch/kontext/basiskarten';
- import type { SolarSweepMode } from '@/store/slices/solarSlice';
- import { LIGHTING_PRESETS, LIGHTING_PRESET_ORDER, isLightingPresetId } from '@/lib/lighting-presets';
- import { LightingTrimControls } from './LightingTrimControls';
-@@ -144,23 +147,34 @@ export function EnvironmentPanel({ onClose }: EnvironmentPanelProps) {
-             {/* Base map — pick the real-world backdrop. Photorealistic can
-                 be overwhelming; the plain OSM map is a simple flat
-                 alternative (#1744). Lives here (not just in the sun study)
--                so the choice is available whenever the world context is on. */}
--            <label className="flex flex-col gap-0.5">
--              <span className="text-2xs uppercase tracking-wider text-muted-foreground">{t('viewportLighting.sunSkyPanel.cesium.baseMapLabel')}</span>
--              <select
--                aria-label={t('viewportLighting.sunSkyPanel.cesium.baseMapAria')}
--                value={dataSource}
--                onChange={(e) => setDataSource(e.target.value as CesiumDataSource)}
--                title={t(CONTEXT_SOURCES.find((s) => s.value === dataSource)?.hintKey ?? 'viewportLighting.sunSkyPanel.cesium.contextSources.osmMap.hint')}
--                className="w-full bg-muted/40 rounded px-1.5 py-1 border text-foreground text-2xs"
--              >
--                {CONTEXT_SOURCES.map((src) => (
--                  <option key={src.value} value={src.value}>{t(src.labelKey)}</option>
--                ))}
--              </select>
--            </label>
--            {dataSource === 'custom' && <CustomBasemapEditor />}
--            {dataSource === 'custom-3dtiles' && <CustomTilesetEditor />}
-+                so the choice is available whenever the world context is on.
+ 
+ interface EnvironmentPanelProps {
+   onClose?: () => void;
+@@ -87,8 +90,13 @@ export function EnvironmentPanel({ onClose }: EnvironmentPanelProps) {
+               </span>
+             </div>
+             {/* The base map lives in Site > Base map; keep it one click away
+-                from here, where it used to be. */}
+-            {isFeatureEnabled('privacy.third-party') && (
++                from here, where it used to be.
 +
 +                Trassia (V-WELT-FIX): AUSGEBLENDET. Keine der Quellen kann
-+                unter unserer CSP laden (Cesium ion, OSM-Kacheln, frei
-+                eingetippte Hosts); ein Knopf, der nachweislich nichts tun kann,
-+                ist schlimmer als kein Knopf. An seiner Stelle steht das
++                unter unserer CSP laden; an ihrer Stelle steht das
 +                SWISSIMAGE-Orthofoto im Umgebungs-Panel. Begruendung und Weg
 +                zurueck: lib/ch/kontext/basiskarten.ts. */}
-+            {CH_BASISKARTEN_VERFUEGBAR && (
-+              <>
-+                <label className="flex flex-col gap-0.5">
-+                  <span className="text-2xs uppercase tracking-wider text-muted-foreground">{t('viewportLighting.sunSkyPanel.cesium.baseMapLabel')}</span>
-+                  <select
-+                    aria-label={t('viewportLighting.sunSkyPanel.cesium.baseMapAria')}
-+                    value={dataSource}
-+                    onChange={(e) => setDataSource(e.target.value as CesiumDataSource)}
-+                    title={t(CONTEXT_SOURCES.find((s) => s.value === dataSource)?.hintKey ?? 'viewportLighting.sunSkyPanel.cesium.contextSources.osmMap.hint')}
-+                    className="w-full bg-muted/40 rounded px-1.5 py-1 border text-foreground text-2xs"
-+                  >
-+                    {CONTEXT_SOURCES.map((src) => (
-+                      <option key={src.value} value={src.value}>{t(src.labelKey)}</option>
-+                    ))}
-+                  </select>
-+                </label>
-+                {dataSource === 'custom' && <CustomBasemapEditor />}
-+                {dataSource === 'custom-3dtiles' && <CustomTilesetEditor />}
-+              </>
-+            )}
-           </>
-         ) : (
-           <label className="flex flex-col gap-0.5">
++            {CH_BASISKARTEN_VERFUEGBAR && isFeatureEnabled('privacy.third-party') && (
+               <Button
+                 type="button"
+                 variant="outline"
+diff --git a/apps/viewer/src/components/viewer/site-context/WorldContextToggle.tsx b/apps/viewer/src/components/viewer/site-context/WorldContextToggle.tsx
+index a391dde62ba683c8cffffcfa091dbd4450dccc7a..19d1f41f71a2d7dfabb4bd60d17ba7ac501601ae 100644
+--- a/apps/viewer/src/components/viewer/site-context/WorldContextToggle.tsx
++++ b/apps/viewer/src/components/viewer/site-context/WorldContextToggle.tsx
+@@ -14,6 +14,8 @@ import { isFeatureEnabled } from '@/lib/features';
+ import { useViewerStore } from '@/store';
+ import { Button } from '@/components/ui/button';
+ import { SegmentedControl } from '@/components/ui/segmented-control';
++// Trassia (V-WELT-FIX): keine der Basiskarten kann unter unserer CSP laden.
++import { CH_BASISKARTEN_VERFUEGBAR } from '@/lib/ch/kontext/basiskarten';
+ 
+ type WorldTileChoice = 'google-photorealistic' | 'osm-buildings';
+ 
+@@ -53,7 +55,7 @@ export function WorldContextToggle({ forBaseMap = false }: { forBaseMap?: boolea
+         {t('siteContext.world3d.toggle')}
+       </Button>
+       {forBaseMap && !cesiumEnabled && <p className="text-2xs text-muted-foreground">{t('siteContext.world3d.baseMapHint')}</p>}
+-      {!forBaseMap && cesiumEnabled && (
++      {CH_BASISKARTEN_VERFUEGBAR && !forBaseMap && cesiumEnabled && (
+         <SegmentedControl
+           label={t('siteContext.world3d.source')}
+           size="sm"
+diff --git a/apps/viewer/src/components/viewer/site-workspace/MapDisplayPanel.tsx b/apps/viewer/src/components/viewer/site-workspace/MapDisplayPanel.tsx
+index 27729eddc643b302444838dca4888929b635d096..fcd8670ef39478694e89b6705fd91be69d252d59 100644
+--- a/apps/viewer/src/components/viewer/site-workspace/MapDisplayPanel.tsx
++++ b/apps/viewer/src/components/viewer/site-workspace/MapDisplayPanel.tsx
+@@ -13,6 +13,8 @@ import { GroundXrayControls } from '@/components/viewer/GroundXrayControls';
+ import { WorldContextToggle } from '@/components/viewer/site-context/WorldContextToggle';
+ import { CustomBasemapEditor } from '@/components/viewer/CustomBasemapEditor';
+ import { CustomTilesetEditor } from '@/components/viewer/CustomTilesetEditor';
++// Trassia (V-WELT-FIX): keine der Basiskarten kann unter unserer CSP laden.
++import { CH_BASISKARTEN_HINWEIS, CH_BASISKARTEN_VERFUEGBAR } from '@/lib/ch/kontext/basiskarten';
+ 
+ const SOURCES: Array<{ value: CesiumDataSource; labelKey: TranslationKey; hintKey: TranslationKey }> = [
+   { value: 'osm-map', labelKey: 'viewportLighting.sunSkyPanel.cesium.contextSources.osmMap.label', hintKey: 'viewportLighting.sunSkyPanel.cesium.contextSources.osmMap.hint' },
+@@ -36,7 +38,8 @@ export function MapDisplayPanel() {
+   return (
+     <div className="flex flex-col gap-2 p-3 text-xs">
+       <WorldContextToggle forBaseMap />
+-      <div className="flex flex-col gap-1">
++      {!CH_BASISKARTEN_VERFUEGBAR && <p className="text-2xs text-muted-foreground">{CH_BASISKARTEN_HINWEIS}</p>}
++      {CH_BASISKARTEN_VERFUEGBAR && <div className="flex flex-col gap-1">
+         <span className="text-2xs uppercase tracking-wider text-muted-foreground">{t('viewportLighting.sunSkyPanel.cesium.baseMapLabel')}</span>
+         <Select value={source} onValueChange={(value) => setSource(value as CesiumDataSource)}>
+           <SelectTrigger
+@@ -50,10 +53,10 @@ export function MapDisplayPanel() {
+             {SOURCES.map((item) => <SelectItem key={item.value} value={item.value}>{t(item.labelKey)}</SelectItem>)}
+           </SelectContent>
+         </Select>
+-      </div>
++      </div>}
+       <GroundXrayControls source={source} />
+-      {source === 'custom' && <CustomBasemapEditor />}
+-      {source === 'custom-3dtiles' && <CustomTilesetEditor />}
++      {CH_BASISKARTEN_VERFUEGBAR && source === 'custom' && <CustomBasemapEditor />}
++      {CH_BASISKARTEN_VERFUEGBAR && source === 'custom-3dtiles' && <CustomTilesetEditor />}
+     </div>
+   );
+ }

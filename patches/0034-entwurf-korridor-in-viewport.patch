@@ -1,9 +1,9 @@
-diff --git a/apps/viewer/src/components/viewer/Viewport.tsx b/apps/viewer/src/components/viewer/Viewport.tsx
-index de5870c5036e36d8341b9a68120f9259479b1b02..7127be90ef6e2f02ea432f3b62c74655986a7260 100644
---- a/apps/viewer/src/components/viewer/Viewport.tsx
-+++ b/apps/viewer/src/components/viewer/Viewport.tsx
-@@ -83,6 +83,11 @@ import { useDxfRendererOverlay } from './dxf-lines-3d-upload.js';
- import { useViewportSymbolicUploads } from './useViewportSymbolicUploads.js';
+diff --git a/apps/viewer/src/components/viewer/DxfUnderlay3DActive.tsx b/apps/viewer/src/components/viewer/DxfUnderlay3DActive.tsx
+index 25c49cb61a36c2575e8247d9f97a6860bab41fad..bbaa9a2025bde3e3edf8e22f8bffcb0f8630f4b6 100644
+--- a/apps/viewer/src/components/viewer/DxfUnderlay3DActive.tsx
++++ b/apps/viewer/src/components/viewer/DxfUnderlay3DActive.tsx
+@@ -9,6 +9,11 @@ import { useDxfUnderlays3DLines } from '@/hooks/useDxfUnderlay';
+ import { useDxfRendererOverlay } from './dxf-lines-3d-upload';
  // Trassia overlay (not upstream) — Paket V-DRAPE, siehe hooks/useChDrapeLines.ts.
  import { chDrapeMergeLines, useChDrapeLines } from '@/hooks/useChDrapeLines';
 +// Trassia overlay (not upstream) — Trassierungs-Spike S0, siehe
@@ -11,10 +11,10 @@ index de5870c5036e36d8341b9a68120f9259479b1b02..7127be90ef6e2f02ea432f3b62c74655
 +// importiert KEINEN Rechenkern; ohne `?entwurf=1` ist der Speicher leer und
 +// er tut nichts.
 +import { useChEntwurfKorridor } from '@/hooks/useChEntwurfKorridor';
- import { subscribeViewportHealth } from './device-loss-report.js';
- import { useAuthoringOverlay } from './useAuthoringOverlay.js';
- import { useClashRendererOverlays } from './useClashRendererOverlays';
-@@ -1212,9 +1217,19 @@ export function Viewport({
+ 
+ export interface DxfUnderlay3DActiveProps {
+   rendererRef: RefObject<Renderer | null>;
+@@ -28,9 +33,19 @@ export function DxfUnderlay3DActive({ rendererRef, coordinateInfo, isInitialized
    // Renderdurchlauf eine neue Identitaet und der Effekt unten wuerde bei jedem
    // Durchlauf neu auf die GPU schreiben.
    const chDrape = useChDrapeLines();
@@ -34,5 +34,26 @@ index de5870c5036e36d8341b9a68120f9259479b1b02..7127be90ef6e2f02ea432f3b62c74655
 +    ),
 +    [dxfLines3DUpstream, chDrape.positions, chEntwurf.positions],
    );
-   useDxfRendererOverlay(rendererRef, dxfLines3D, isInitialized, gpuRecoveryEpoch);
-   useLandXmlRendererOverlay(rendererRef, isInitialized, gpuRecoveryEpoch);
+   useDxfRendererOverlay(rendererRef, dxfLines3D, isInitialized, recoveryEpoch);
+   return null;
+diff --git a/apps/viewer/src/components/viewer/ViewportRendererLazyHosts.tsx b/apps/viewer/src/components/viewer/ViewportRendererLazyHosts.tsx
+index 18813359c858b46e1a9774b8e81618a3d7301c70..e95e2687b92dab559de468a9026efb68d5f7b602 100644
+--- a/apps/viewer/src/components/viewer/ViewportRendererLazyHosts.tsx
++++ b/apps/viewer/src/components/viewer/ViewportRendererLazyHosts.tsx
+@@ -13,6 +13,7 @@ import { useViewerStore } from '@/store';
+ // Trassia overlay (not upstream) — Paket V-DRAPE.
+ import { useChQpSceneReset } from '@/hooks/useChQpSceneReset';
+ import { useChDrape } from '@/lib/ch/drape-store';
++import { chEntwurfAktiv } from '@/lib/ch/entwurf/entwurf-flag';
+ import type { CentrelineOverlayActive as CentrelineActive } from './CentrelineOverlayActive';
+ import type { DxfUnderlay3DActive as Dxf3DActive } from './DxfUnderlay3DActive';
+ import type { SolarStudyActive as SolarActive } from './SolarStudyActive';
+@@ -39,7 +40,7 @@ export function DxfUnderlay3DHost(props: ComponentProps<typeof Dxf3DActive>) {
+   // hier gemeldet, weil nur dieser Teil immer eingehaengt ist (Befund V-10).
+   useChQpSceneReset();
+   const chDrapeLayers = useChDrape().layers.length;
+-  const activated = useLatch(useViewerStore((s) => s.dxfUnderlays.length > 0) || chDrapeLayers > 0);
++  const activated = useLatch(useViewerStore((s) => s.dxfUnderlays.length > 0) || chDrapeLayers > 0 || chEntwurfAktiv()); // Korridor (S0): gleicher Baustein
+   return activated ? <Suspense fallback={null}><DxfUnderlay3DActive {...props} /></Suspense> : null;
+ }
+ export function SolarStudyHost(props: ComponentProps<typeof SolarActive>) {

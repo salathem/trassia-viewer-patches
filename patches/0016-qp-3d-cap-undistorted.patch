@@ -1,5 +1,5 @@
 diff --git a/apps/viewer/src/components/viewer/useRenderUpdates.ts b/apps/viewer/src/components/viewer/useRenderUpdates.ts
-index f0bc57384309d1a6df58ea910d744ebd6f8360bd..a1c2fe091a7fe42bc591fe89130595fecae73071 100644
+index b848282a9360dba7aa0e49aa81c7ef8cdad0302b..c2ab1468f59e4364d7a7d7b7dbd38f210d8afb8c 100644
 --- a/apps/viewer/src/components/viewer/useRenderUpdates.ts
 +++ b/apps/viewer/src/components/viewer/useRenderUpdates.ts
 @@ -17,6 +17,7 @@ import type { Drawing2D } from '@ifc-lite/drawing-2d';
@@ -7,10 +7,10 @@ index f0bc57384309d1a6df58ea910d744ebd6f8360bd..a1c2fe091a7fe42bc591fe89130595fe
  import { useViewerStore } from '@/store';
  import { capOverlayBasis, capOverlayHasContent, capOverlayInput } from '@/lib/section/cap-overlay';
 +import { chQpUndistorted } from '@/lib/ch/qp-corridor';
- import { capSignature } from '@/lib/section/section-cut-config';
+ import { capSignature } from '@/lib/section/cap-signature';
  import { cuttingSectionBoxCapPlanes } from '@/lib/section/section-box-caps';
  import { boxHoldingPlane, planeRange, type RangeBounds } from '@/lib/section/section-render-clip';
-@@ -135,8 +136,10 @@ export function useRenderUpdates(params: UseRenderUpdatesParams): void {
+@@ -138,8 +139,10 @@ export function useRenderUpdates(params: UseRenderUpdatesParams): void {
      if (!renderer || !isInitialized) return;
      if (geometryHeld) { renderer.clearSection2DOverlay(); renderer.requestRender(); return; }
  
